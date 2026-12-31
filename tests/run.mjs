@@ -144,7 +144,7 @@ await test('greeting is Chinese first, bilingual hint, with Play / Challenge / R
   assert.ok(/欢迎来到 BLADE CIRCUIT/.test(m.title));
   assert.ok(/[\u4e00-\u9fff]/.test(m.text) && /English/.test(m.text));
   const btns = m.buttons.flat();
-  assert.ok(btns.some((x) => x.url === 'https://1425-2-265.tapekit.org/blade/'));
+  assert.ok(btns.some((x) => x.url === 'https://0xweb3ti.github.io/blade-circuit/blade/'));
   for (const d of ['ch:new', 'nav:rank', 'nav:help']) assert.ok(btns.some((x) => x.data === d), d);
   assert.ok(btns.some((x) => x.url && x.url.includes('/blade/?d=')));
 });
@@ -177,7 +177,7 @@ await test('challenge create -> friend joins by typed code -> challenger gets pu
   assert.match(code, /^[A-HJ-NP-Z2-9]{4}$/);
   const play = c.replies[0].buttons[0][0];
   const s = setupFor(code);
-  assert.equal(play.url, 'https://1425-2-265.tapekit.org/blade/?c=' + code + '&f=' + s.opp + '&s=' + s.seed);
+  assert.equal(play.url, 'https://0xweb3ti.github.io/blade-circuit/blade/?c=' + code + '&f=' + s.opp + '&s=' + s.seed);
   assert.ok(c.replies[0].text.includes('BC-' + code));
   const j = await h.text(B, 'bc-' + code.toLowerCase());
   assert.ok(j.replies[0].text.includes('你已加入 Tamjid'));
@@ -311,7 +311,7 @@ await test('daily fight: shared opponent, one result per day, daily ranking, old
   await h.friend(A); await h.friend(B);
   const d = await h.text(A, '每日');
   const s = setupFor(dailyKey(day));
-  assert.equal(d.replies[0].buttons[0][0].url, 'https://1425-2-265.tapekit.org/blade/?d=' + day + '&f=' + s.opp + '&s=' + s.seed);
+  assert.equal(d.replies[0].buttons[0][0].url, 'https://0xweb3ti.github.io/blade-circuit/blade/?d=' + day + '&f=' + s.opp + '&s=' + s.seed);
   let r = await h.text(A, makeResultCode(dailyKey(day), false, 1, 2, 'sage'));
   assert.ok(/已记录/.test(r.replies[0].title));
   r = await h.text(B, makeResultCode(dailyKey(day), true, 2, 0, 'phoenix'));

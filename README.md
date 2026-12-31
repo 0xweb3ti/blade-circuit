@@ -33,7 +33,7 @@ Open `blade/index.html` in a browser to play.
 2P local: P1 WASD + J/K/L/U, P2 Arrows + , . / Enter (or Numpad 1/2/3/0).
 
 ## 链接 · Links
-- Game: https://1425-2-265.tapekit.org/blade/
+- Game: https://0xweb3ti.github.io/blade-circuit/blade/
 - TapeGit: https://tapegit.com/repo.html?r=1425.2.265
 - Built by Tamjid ([@0xweb3_ti](https://x.com/0xweb3_ti))
 
