@@ -5,7 +5,7 @@
 import readline from 'node:readline';
 import { readFileSync } from 'node:fs';
 import bot from './bot.js';
-import { makeResultCode } from './lib/shared.js';
+import { makeRaidCode, makeResultCode, weekKey } from './lib/shared.js';
 
 const kv = new Map();
 let currentUser = { id: 'me', name: '我' };
@@ -55,6 +55,11 @@ if (process.argv.includes('--demo')) {
   await step(junchi, 'reports ' + junchiResult, () => bot.onText(b, { user: junchi, text: junchiResult, now }));
   await step(tamjid, 'sends 排行', () => bot.onText(b, { user: tamjid, text: '排行', now }));
   await step(junchi, 'taps rematch', () => bot.onButton(b, { user: junchi, data: 'ch:vs:tamjid', text: '', now }));
+  await step(tamjid, 'opens 🐉 Boss Raid', () => bot.onButton(b, { user: tamjid, data: 'nav:raid', text: '', now }));
+  const raidA = makeRaidCode(weekKey(now), 420, 'steel');
+  const raidB = makeRaidCode(weekKey(now), 380, 'junchi');
+  await step(tamjid, 'reports raid ' + raidA, () => bot.onText(b, { user: tamjid, text: raidA, now }));
+  await step(junchi, 'reports raid ' + raidB, () => bot.onText(b, { user: junchi, text: raidB, now }));
   const all = log.join('\n');
   const checks = [
     ['challenge created', all.includes('挑战 BC-' + code)],
@@ -64,6 +69,7 @@ if (process.argv.includes('--demo')) {
     ['settled: loser push names winner + fighter', all.includes('结果：Tamjid 获胜')],
     ['ranking updated', /Tamjid — 10\d\d/.test(all)],
     ['rematch invite pushed', all.includes('向你发起再战')],
+    ['boss raid damage recorded', all.includes('世界Boss伤害已计入')],
   ];
   console.log('\n=== demo checks');
   let ok = true;

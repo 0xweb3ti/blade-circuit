@@ -1,26 +1,34 @@
 // BLADE CIRCUIT · 像素格斗 — TapeTape Service Account (runtime 1)
 // Spec: https://service.tapetape.org/docs
 //
-// The bot is the lobby: it creates friend challenges (short codes + Play links into the
-// BLADE CIRCUIT game on DeWEB), takes back result codes, keeps ELO, rivalries and the
-// daily fight ranking, and pushes results to the other player. Every button action also
-// works as a typed command, because older TapeTape versions show cards as plain text.
+// The bot is the social lobby: friend challenges (short codes + Play links),
+// weekly community Boss Raid (shared HP bar + contributors + boss defeat celebration),
+// weekly Season leaderboard + Champion crown, Daily Fight, Daily Streak & Missions,
+// ELO, rivalries, and gentle result pushes. Every button action also works as typed text.
 
 import { buildCard } from './lib/card.js';
 import {
   CODE_ALPHABET,
   FIGHTERS,
   GAME_URL,
+  RAID_MAX_HP,
   challengeUrl,
   dailyKey,
   dailyUrl,
   dayFromDailyKey,
   fighterName,
+  hpBar,
+  looksLikeRaidCode,
   looksLikeResultCode,
   parseChallengeCode,
+  parseRaidCode,
   parseResultCode,
+  prevWeekKey,
+  raidSetupFor,
+  raidUrl,
   setupFor,
   todayKey,
+  weekKey,
 } from './lib/shared.js';
 
 const CHALLENGE_TTL = 48 * 3600 * 1000; // open challenges expire after 48 h
@@ -29,6 +37,8 @@ const MAX_OPEN_PER_USER = 3;
 const MAX_RIVALS = 8;
 const TOP_N = 50;
 const DAILY_KEEP_DAYS = 7;
+const RAID_DAILY_CAP = 3;
+const RAID_CELEB_PUSH_CAP = 15; // gentle cap on boss-defeat pushes
 
 // ---------------------------------------------------------------- small helpers
 
@@ -69,22 +79,56 @@ function rankTitle(elo, lang) {
 }
 
 function score(rep) {
-  // Higher is better: a win beats a loss; among wins, fewer rounds lost is better;
-  // among losses, more rounds won is better.
   return (rep.w ? 100 : 0) + (rep.w ? 2 - rep.o : rep.m);
 }
 
-// ---------------------------------------------------------------- storage
+function badgeLabels(bd, lang) {
+  if (!Array.isArray(bd) || !bd.length) return '';
+  const zh = lang === 'zh';
+  const map = {
+    slayer: zh ? '🐉屠龙勇者' : '🐉Boss Slayer',
+    champ: zh ? '👑赛季霸主' : '👑Season Champ',
+  };
+  return bd.map((k) => map[k]).filter(Boolean).join(' · ');
+}
 
-async function getUser(b, user, now, hint = '') {
-  const p = parseJson(await b.kv.get('u/' + user.id));
-  if (p) {
+// ---------------------------------------------------------------- storage & migration
+
+function migrateUser(p, now) {
+  if (!p || typeof p !== 'object') return p;
+  if (typeof p.e !== 'number') p.e = 1000;
+  if (typeof p.w !== 'number') p.w = 0;
+  if (typeof p.l !== 'number') p.l = 0;
+  if (typeof p.d !== 'number') p.d = 0;
+  if (typeof p.s !== 'number') p.s = 0;
+  if (typeof p.bs !== 'number') p.bs = 0;
+  if (!p.rv || typeof p.rv !== 'object') p.rv = {};
+  if (p.lang !== 'en' && p.lang !== 'zh') p.lang = 'zh';
+  // v2 fields (migrated lazily from v1 records)
+  if (typeof p.ds !== 'number') p.ds = 0;
+  if (typeof p.bds !== 'number') p.bds = 0;
+  if (typeof p.dd !== 'string') p.dd = '';
+  if (typeof p.swk !== 'string') p.swk = '';
+  if (typeof p.sp !== 'number') p.sp = 0;
+  if (typeof p.rd !== 'number') p.rd = 0;
+  if (!Array.isArray(p.bd)) p.bd = [];
+  if (p.ms === undefined) p.ms = null;
+  if (now) p.t = now;
+  return p;
+}
+
+async function getUser(b, user, now) {
+  const raw = parseJson(await b.kv.get('u/' + user.id));
+  if (raw) {
+    const p = migrateUser(raw, now);
     if (user.name) p.n = safeName(user, p.lang);
-    p.t = now;
     return p;
   }
   const lang = detectLang(user);
-  return { id: user.id, n: safeName(user, lang), lang, e: 1000, w: 0, l: 0, d: 0, s: 0, bs: 0, rv: {}, dy: null, t: now };
+  return migrateUser({
+    id: user.id, n: safeName(user, lang), lang,
+    e: 1000, w: 0, l: 0, d: 0, s: 0, bs: 0, rv: {}, dy: null, t: now,
+  }, now);
 }
 
 function saveUser(b, p) {
@@ -93,7 +137,13 @@ function saveUser(b, p) {
     rv.sort((x, y) => (y[1].w + y[1].l + y[1].d) - (x[1].w + x[1].l + x[1].d));
     p.rv = Object.fromEntries(rv.slice(0, MAX_RIVALS));
   }
+  if (Array.isArray(p.bd) && p.bd.length > 8) p.bd = p.bd.slice(0, 8);
   b.kv.put('u/' + p.id, JSON.stringify(p));
+}
+
+function grantBadge(p, badge) {
+  if (!Array.isArray(p.bd)) p.bd = [];
+  if (!p.bd.includes(badge)) p.bd.push(badge);
 }
 
 async function listAll(b, prefix, cap = 2000) {
@@ -117,6 +167,68 @@ async function updateTop(b, p) {
   b.kv.put('lb/top', JSON.stringify(list.slice(0, TOP_N)));
 }
 
+// ---------------------------------------------------------------- season & missions
+
+async function addSeasonPoints(b, p, pts, now) {
+  const wk = weekKey(now);
+  if (p.swk !== wk) { p.swk = wk; p.sp = 0; }
+  p.sp += pts;
+  const key = 'lb/s/' + wk;
+  const list = parseJson(await b.kv.get(key), []);
+  const entry = { id: p.id, n: p.n, sp: p.sp };
+  const i = list.findIndex((x) => x.id === p.id);
+  if (i >= 0) list[i] = entry; else list.push(entry);
+  list.sort((x, y) => y.sp - x.sp);
+  b.kv.put(key, JSON.stringify(list.slice(0, TOP_N)));
+}
+
+function getMissions(p, day) {
+  if (!p.ms || p.ms.day !== day) {
+    p.ms = { day, daily: 0, raid: 0, friend: 0, claimed: 0 };
+  }
+  return p.ms;
+}
+
+async function touchActivity(b, p, kind, now) {
+  const today = todayKey(now);
+  const yesterday = todayKey(now - 24 * 3600 * 1000);
+  if (p.dd !== today) {
+    p.ds = p.dd === yesterday ? (p.ds || 0) + 1 : 1;
+    p.bds = Math.max(p.bds || 0, p.ds);
+    p.dd = today;
+  }
+  const ms = getMissions(p, today);
+  let bonus = 0;
+  if (kind === 'daily' || kind === 'raid' || kind === 'friend') {
+    ms[kind] = 1;
+    if (ms.daily && ms.raid && ms.friend && !ms.claimed) {
+      ms.claimed = 1;
+      bonus = 25;
+      await addSeasonPoints(b, p, bonus, now);
+    }
+  }
+  return { streak: p.ds, missionBonus: bonus, ms };
+}
+
+async function rolloverSeason(b, now) {
+  const prev = prevWeekKey(now);
+  const last = parseJson(await b.kv.get('meta/lastSeason'));
+  if (last && last.wk >= prev) return last;
+  const list = parseJson(await b.kv.get('lb/s/' + prev), []);
+  if (!list.length) return last;
+  const champ = { wk: prev, id: list[0].id, n: list[0].n, sp: list[0].sp };
+  b.kv.put('meta/lastSeason', JSON.stringify(champ));
+  const rawU = parseJson(await b.kv.get('u/' + champ.id));
+  if (rawU) {
+    const u = migrateUser(rawU, now);
+    grantBadge(u, 'champ');
+    saveUser(b, u);
+  }
+  return champ;
+}
+
+// ---------------------------------------------------------------- daily & raid storage
+
 async function loadDaily(b, day) {
   return parseJson(await b.kv.get('dl/' + day), []);
 }
@@ -132,6 +244,33 @@ async function saveDailyEntry(b, day, p, rep, now) {
   list.sort((x, y) => dailyScore(y) - dailyScore(x) || x.at - y.at);
   b.kv.put('dl/' + day, JSON.stringify(list.slice(0, TOP_N)));
   return true;
+}
+
+async function loadRaid(b, wk) {
+  const existing = parseJson(await b.kv.get('rd/' + wk));
+  if (existing && existing.wk === wk) return existing;
+  const s = raidSetupFor(wk);
+  return {
+    wk, opp: s.opp, seed: s.seed, maxHp: s.maxHp || RAID_MAX_HP, hp: s.maxHp || RAID_MAX_HP,
+    dmg: 0, hits: 0, defeatedAt: 0, killer: '', killerName: '', players: {},
+  };
+}
+
+function saveRaid(b, raid) {
+  // Keep top 60 players so the single KV value stays compact (< 8 KB).
+  const entries = Object.entries(raid.players || {});
+  if (entries.length > 60) {
+    entries.sort((x, y) => y[1].dmg - x[1].dmg);
+    raid.players = Object.fromEntries(entries.slice(0, 60));
+  }
+  b.kv.put('rd/' + raid.wk, JSON.stringify(raid));
+}
+
+function raidTopPlayers(raid, limit = 5) {
+  return Object.entries(raid.players || {})
+    .map(([id, v]) => ({ id, ...v }))
+    .sort((a, b) => b.dmg - a.dmg)
+    .slice(0, limit);
 }
 
 function recordRival(p, oppId, oppName, outcome) {
@@ -155,6 +294,7 @@ const L = {
   en: {
     play: '▶ Play BLADE CIRCUIT',
     challenge: '⚔ Challenge friend',
+    raid: '🐉 Boss Raid',
     rank: '🏆 Rankings',
     daily: '📅 Daily fight',
     help: '❓ Help',
@@ -167,12 +307,13 @@ const L = {
   zh: {
     play: '▶ 开始游戏',
     challenge: '⚔ 挑战好友',
+    raid: '🐉 世界Boss',
     rank: '🏆 排行榜',
     daily: '📅 每日挑战',
     help: '❓ 帮助',
     lobby: '🏠 大厅',
     lang: '🌐 English',
-    my: '📊 我的战绩',
+    my: '📊 战绩与任务',
     rematchWith: (n) => ('🔁 再战 ' + n).slice(0, 20),
     cancel: '✖ 取消',
   },
@@ -183,7 +324,7 @@ function lobbyButtons(p, now) {
   const day = todayKey(now);
   const ds = setupFor(dailyKey(day));
   return [
-    [{ label: t.play, url: GAME_URL }],
+    [{ label: t.play, url: GAME_URL }, { label: t.raid, data: 'nav:raid' }],
     [{ label: t.challenge, data: 'ch:new' }, { label: t.rank, data: 'nav:rank' }],
     [{ label: t.daily, url: dailyUrl(day, ds.opp, ds.seed) }, { label: t.help, data: 'nav:help' }, { label: t.lang, data: 'set:lang' }],
   ];
@@ -195,23 +336,25 @@ function lobbyCard(p, now, welcome) {
   const ds = setupFor(dailyKey(day));
   const d = p.dy && p.dy.day === day ? p.dy : null;
   const dailyStr = d ? (d.w ? '✅' : '❌') + ' ' + d.m + '-' + d.o : (zh ? '未挑战' : 'not played');
+  const wk = weekKey(now);
+  const sp = p.swk === wk ? p.sp : 0;
   const text = zh
-    ? 'TapeTape 里的社交像素格斗：和好友用挑战码对战，比每日挑战，冲排行榜。\n' +
-      '▶ 开始游戏 打开 BLADE CIRCUIT（27 位社区角色）。\n' +
-      '⚔ 挑战好友 生成挑战码，发给好友。\n' +
-      '好友把挑战码发给我即可加入。打完把游戏给出的结果码发给我。\n' +
-      'English: tap ▶ Play, ⚔ Challenge friend, or type "help".'
-    : 'Social pixel fighting inside TapeTape: challenge friends with a code, fight the daily opponent, climb the rankings.\n' +
-      '▶ Play opens BLADE CIRCUIT (27 community fighters).\n' +
+    ? 'TapeTape 里的社交像素格斗：好友挑战、全服合作打世界Boss、每周赛季排行、每日挑战与连击任务。\n' +
+      '▶ 开始游戏 打开 BLADE CIRCUIT（27 位社区角色，手机横竖屏优化 + 战绩卡片分享）。\n' +
+      '🐉 世界Boss 全服共享血条，提交伤害码一起推倒 Boss！\n' +
+      '⚔ 挑战好友 生成挑战码，好友发给我即可加入。\n' +
+      'English: tap ▶ Play, 🐉 Boss Raid, ⚔ Challenge friend, or type "help".'
+    : 'Social pixel fighting inside TapeTape: friend challenges, community Boss Raid, weekly Season rankings, daily fights & missions.\n' +
+      '▶ Play opens BLADE CIRCUIT (27 fighters, mobile touch controls & shareable victory cards).\n' +
+      '🐉 Boss Raid: everyone chips down one shared weekly boss HP bar!\n' +
       '⚔ Challenge friend makes a code to send to a friend.\n' +
-      'Your friend sends me the code to join. After the match, send me the result code from the game.\n' +
-      '中文：点 ▶ 开始游戏、⚔ 挑战好友，或发送「帮助」。';
+      '中文：点 ▶ 开始游戏、🐉 世界Boss、⚔ 挑战好友，或发送「帮助」。';
   return buildCard({
     title: welcome ? (zh ? '欢迎来到 BLADE CIRCUIT · 像素格斗！' : 'Welcome to BLADE CIRCUIT · 像素格斗!') : 'BLADE CIRCUIT · 像素格斗',
-    text: welcome ? text : (zh ? '选择下面的按钮，或直接输入指令（帮助 / 挑战 / 排行 / 每日）。' : 'Pick a button, or type a command (help / challenge / rank / daily).'),
+    text: welcome ? text : (zh ? '选择下面的按钮，或直接输入指令（世界boss / 挑战 / 排行 / 每日 / 战绩 / 帮助）。' : 'Pick a button, or type a command (boss / challenge / rank / daily / profile / help).'),
     fields: [
       [zh ? '评分' : 'Rating', p.e + ' ELO · ' + rankTitle(p.e, p.lang)],
-      [zh ? '战绩' : 'Record', p.w + (zh ? '胜 ' : 'W ') + p.l + (zh ? '负 ' : 'L ') + p.d + (zh ? '平' : 'D')],
+      [zh ? '战绩 · 赛季' : 'Record · Season', p.w + (zh ? '胜 ' : 'W ') + p.l + (zh ? '负 ' : 'L ') + p.d + (zh ? '平' : 'D') + ' · ⚡' + sp + (zh ? '分' : 'pt')],
       [zh ? '今日挑战' : 'Daily fight', dailyStr + ' · vs ' + fighterName(ds.opp, p.lang)],
     ],
     buttons: lobbyButtons(p, now),
@@ -220,12 +363,16 @@ function lobbyCard(p, now, welcome) {
 
 // ---------------------------------------------------------------- challenges
 
+const RESERVED_CODES = new Set(['HELP', 'RANK', 'BOSS', 'RAID', 'MENU', 'HOME', 'MINE', 'LANG', 'PLAY', 'JOIN']);
 function randomCode() {
-  const buf = new Uint32Array(4);
-  crypto.getRandomValues(buf);
-  let s = '';
-  for (let i = 0; i < 4; i++) s += CODE_ALPHABET[buf[i] % CODE_ALPHABET.length];
-  return s;
+  for (let tries = 0; tries < 20; tries++) {
+    const buf = new Uint32Array(4);
+    crypto.getRandomValues(buf);
+    let s = '';
+    for (let i = 0; i < 4; i++) s += CODE_ALPHABET[buf[i] % CODE_ALPHABET.length];
+    if (!RESERVED_CODES.has(s)) return s;
+  }
+  return '7K4M';
 }
 
 async function openChallengesOf(b, uid, now) {
@@ -281,7 +428,6 @@ async function createChallenge(b, p, now, vsId) {
   b.kv.put('c/' + code, JSON.stringify(c));
   b.reply(challengeCard(p, c, now, 'a'));
   if (vsId && vsId !== p.id) {
-    // Rematch: invite the rival directly in their private chat (skipped if they removed the bot).
     const vl = await langOf(b, vsId);
     const vz = vl === 'zh';
     b.push(vsId, buildCard({
@@ -374,8 +520,8 @@ function resultSummary(p, c) {
 async function settle(b, c, now) {
   const ra = c.ra, rb = c.rb;
   const sa = score(ra), sb = score(rb);
-  const a = parseJson(await b.kv.get('u/' + c.a)) || { id: c.a, n: c.an, lang: 'en', e: 1000, w: 0, l: 0, d: 0, s: 0, bs: 0, rv: {} };
-  const bp = parseJson(await b.kv.get('u/' + c.b)) || { id: c.b, n: c.bn, lang: 'en', e: 1000, w: 0, l: 0, d: 0, s: 0, bs: 0, rv: {} };
+  const a = migrateUser(parseJson(await b.kv.get('u/' + c.a)) || { id: c.a, n: c.an, lang: 'en' }, now);
+  const bp = migrateUser(parseJson(await b.kv.get('u/' + c.b)) || { id: c.b, n: c.bn, lang: 'en' }, now);
   a.n = c.an || a.n; bp.n = c.bn || bp.n;
   let outcomeA; // 'w' | 'l' | 'd'
   if (sa > sb) outcomeA = 'w'; else if (sb > sa) outcomeA = 'l'; else outcomeA = 'd';
@@ -389,6 +535,10 @@ async function settle(b, c, now) {
   a.bs = Math.max(a.bs || 0, a.s || 0); bp.bs = Math.max(bp.bs || 0, bp.s || 0);
   recordRival(a, bp.id, bp.n, outcomeA);
   recordRival(bp, a.id, a.n, outcomeB);
+  await addSeasonPoints(b, a, outcomeA === 'w' ? 30 : outcomeA === 'd' ? 15 : 10, now);
+  await addSeasonPoints(b, bp, outcomeB === 'w' ? 30 : outcomeB === 'd' ? 15 : 10, now);
+  await touchActivity(b, a, 'friend', now);
+  await touchActivity(b, bp, 'friend', now);
   saveUser(b, a); saveUser(b, bp);
   await updateTop(b, a); await updateTop(b, bp);
   c.st = 'done'; c.res = outcomeA === 'w' ? a.id : outcomeA === 'l' ? bp.id : 'draw'; c.t2 = now;
@@ -458,7 +608,7 @@ async function reportResult(b, p, r, now) {
   const otherName = isA ? c.bn : c.an;
 
   if (c.ra && c.rb) {
-    const { a, b: bp, outcomeA } = await settle(b, c, now);
+    const { outcomeA } = await settle(b, c, now);
     b.reply(resultSummary(p, c));
     const oLang = await langOf(b, otherId);
     const winnerRep = outcomeA === 'w' ? c.ra : c.rb;
@@ -498,17 +648,164 @@ async function reportDaily(b, p, r, now) {
   }
   const rep = { w: r.win ? 1 : 0, m: r.my, o: r.opp, f: r.fighter };
   p.dy = { day, ...rep };
+  const spGain = rep.w ? 20 : 10;
+  await addSeasonPoints(b, p, spGain, now);
+  const act = await touchActivity(b, p, 'daily', now);
   saveUser(b, p);
   await saveDailyEntry(b, day, p, rep, now);
   const list = await loadDaily(b, day);
   const pos = list.findIndex((x) => x.id === p.id);
+  const extra = (zh ? '\n⚡ 赛季积分 +' + spGain : '\n⚡ Season +' + spGain + 'pt') +
+    (act.missionBonus ? (zh ? '（今日3项任务全清，额外 +' + act.missionBonus + '！）' : ' (All 3 daily missions done! +' + act.missionBonus + ' bonus!)') : '');
   b.reply(buildCard({
     title: zh ? '📅 每日挑战 ' + day + ' 已记录' : '📅 Daily fight ' + day + ' recorded',
     text: (zh
       ? '你' + (rep.w ? '战胜' : '输给') + '了今日对手 ' + fighterName(setupFor(r.key).opp, 'zh') + '，比分 ' + rep.m + '-' + rep.o + '，使用 ' + fighterName(rep.f, 'zh') + '。'
       : 'You ' + (rep.w ? 'beat' : 'lost to') + ' today\'s opponent ' + fighterName(setupFor(r.key).opp, 'en') + ' ' + rep.m + '-' + rep.o + ' with ' + fighterName(rep.f, 'en') + '.') +
-      (pos >= 0 ? (zh ? '\n今日排名：第 ' + (pos + 1) + ' 名' : '\nToday\'s rank: #' + (pos + 1)) : (zh ? '\n今日排行榜已满，只记录前 ' + TOP_N + ' 名。' : '\nToday\'s board is full (top ' + TOP_N + ').')),
-    buttons: [[{ label: L[p.lang].rank, data: 'nav:rank' }, { label: L[p.lang].challenge, data: 'ch:new' }, { label: L[p.lang].lobby, data: 'nav:home' }]],
+      (pos >= 0 ? (zh ? '\n今日排名：第 ' + (pos + 1) + ' 名' : '\nToday\'s rank: #' + (pos + 1)) : (zh ? '\n今日排行榜已满，只记录前 ' + TOP_N + ' 名。' : '\nToday\'s board is full (top ' + TOP_N + ').')) +
+      extra,
+    buttons: [[{ label: L[p.lang].raid, data: 'nav:raid' }, { label: L[p.lang].rank, data: 'nav:rank' }, { label: L[p.lang].lobby, data: 'nav:home' }]],
+  }));
+}
+
+// ---------------------------------------------------------------- weekly community Boss Raid
+
+async function showRaid(b, p, now) {
+  const zh = p.lang === 'zh';
+  const wk = weekKey(now);
+  const today = todayKey(now);
+  const raid = await loadRaid(b, wk);
+  const bossName = (zh ? '超频·' : 'OVERCLOCKED ') + fighterName(raid.opp, p.lang);
+  const pct = Math.round((raid.hp / raid.maxHp) * 100);
+  const bar = raid.hp > 0
+    ? hpBar(raid.hp, raid.maxHp, 10) + ' ' + raid.hp + '/' + raid.maxHp + ' (' + pct + '%)'
+    : (zh ? '💀 已击败！总输出 ' + raid.dmg + ' DMG' : '💀 DEFEATED! Total ' + raid.dmg + ' DMG');
+  const me = raid.players[p.id];
+  const todayRuns = me && me.lastDay === today ? (me.dayRuns || 0) : 0;
+  const top = raidTopPlayers(raid, 5);
+  const medals = ['🥇', '🥈', '🥉'];
+  const lines = [
+    zh
+      ? '全服玩家共同讨伐本周世界Boss！每次 60 秒挑战后，把游戏里的团本伤害码发给我，伤害会累加到全服共享血条（每人每天最多提交 ' + RAID_DAILY_CAP + ' 次）。'
+      : 'Everyone chips down one shared weekly Boss HP bar! Fight for 60s, then send me the Raid code from the game (up to ' + RAID_DAILY_CAP + ' runs per day).',
+  ];
+  if (raid.defeatedAt) {
+    lines.push('', zh ? '🎉 本周 Boss 已被 ' + (raid.killerName || '勇士') + ' 击杀！现在仍可继续冲刺伤害榜。' : '🎉 Defeated by ' + (raid.killerName || 'a hero') + '! You can still deal overkill damage for the leaderboard.');
+  }
+  if (top.length) {
+    lines.push('', zh ? '⚔ 本周伤害贡献榜' : '⚔ Top Raid Contributors');
+    top.forEach((x, i) => lines.push((medals[i] || (i + 1) + '.') + ' ' + x.n + ' — ' + x.dmg + ' DMG (' + x.runs + (zh ? '次' : ' runs') + ')'));
+  } else {
+    lines.push('', zh ? '还没有人发起讨伐，抢占首刀吧！' : 'No damage dealt yet — strike the first blow!');
+  }
+  b.reply(buildCard({
+    title: (zh ? '🐉 世界Boss · ' : '🐉 Boss Raid · ') + wk,
+    text: lines.join('\n'),
+    fields: [
+      [zh ? '本周Boss' : 'Weekly Boss', bossName],
+      [zh ? '全服血条' : 'Shared HP', bar],
+      [zh ? '今日次数' : 'Today runs', todayRuns + ' / ' + RAID_DAILY_CAP + (me ? (zh ? ' · 你的累计 ' + me.dmg + ' DMG' : ' · Your total ' + me.dmg + ' DMG') : '')],
+    ],
+    buttons: [
+      [{ label: zh ? '▶ 讨伐世界Boss' : '▶ Fight Boss Raid', url: raidUrl(wk, raid.opp, raid.seed) }],
+      [{ label: L[p.lang].rank, data: 'nav:rank' }, { label: L[p.lang].lobby, data: 'nav:home' }],
+    ],
+  }));
+}
+
+async function reportRaid(b, p, r, now) {
+  const zh = p.lang === 'zh';
+  const wk = weekKey(now);
+  if (r.week !== wk) {
+    b.reply(zh ? '这是 ' + r.week + ' 的世界Boss伤害码，本周是 ' + wk + '。点 🐉 世界Boss 参与本周讨伐！' : 'That raid code is for ' + r.week + ', but the current week is ' + wk + '. Tap 🐉 Boss Raid to join this week!');
+    return;
+  }
+  const today = todayKey(now);
+  const raid = await loadRaid(b, wk);
+  const prev = raid.players[p.id] || { n: p.n, dmg: 0, runs: 0, lastDay: '', dayRuns: 0 };
+  const dayRuns = prev.lastDay === today ? (prev.dayRuns || 0) : 0;
+  if (dayRuns >= RAID_DAILY_CAP) {
+    b.reply(zh ? '你今天已经提交满 ' + RAID_DAILY_CAP + ' 次世界Boss伤害啦，明天再来继续输出！' : 'You already reached today\'s limit of ' + RAID_DAILY_CAP + ' Boss Raid runs. Come back tomorrow!');
+    await showRaid(b, p, now);
+    return;
+  }
+
+  const wasAlive = raid.hp > 0;
+  raid.hp = Math.max(0, raid.hp - r.dmg);
+  raid.dmg += r.dmg;
+  raid.hits += 1;
+  prev.n = p.n;
+  prev.dmg += r.dmg;
+  prev.runs += 1;
+  prev.lastDay = today;
+  prev.dayRuns = dayRuns + 1;
+  raid.players[p.id] = prev;
+
+  const killingBlow = wasAlive && raid.hp === 0;
+  if (killingBlow) {
+    raid.defeatedAt = now;
+    raid.killer = p.id;
+    raid.killerName = p.n;
+    grantBadge(p, 'slayer');
+  }
+  saveRaid(b, raid);
+
+  p.rd = (p.rd || 0) + r.dmg;
+  const spGain = 15 + Math.min(20, Math.floor(r.dmg / 50)) + (killingBlow ? 40 : 0);
+  await addSeasonPoints(b, p, spGain, now);
+  const act = await touchActivity(b, p, 'raid', now);
+  saveUser(b, p);
+
+  const bossName = (zh ? '超频·' : 'OVERCLOCKED ') + fighterName(raid.opp, p.lang);
+  const bar = raid.hp > 0
+    ? hpBar(raid.hp, raid.maxHp, 10) + ' ' + raid.hp + '/' + raid.maxHp
+    : (zh ? '💀 0/' + raid.maxHp + '（已击杀！）' : '💀 0/' + raid.maxHp + ' (DEFEATED!)');
+
+  if (killingBlow) {
+    b.reply(buildCard({
+      title: zh ? '🎉 全服喜报！你终结了本周世界Boss！' : '🎉 BOSS DEFEATED! You landed the killing blow!',
+      text: (zh
+        ? '你使用 ' + fighterName(r.fighter, 'zh') + ' 打出 ' + r.dmg + ' 伤害，一举击倒了 ' + bossName + '！\n获得限定称号：🐉 屠龙勇者\n⚡ 赛季积分 +' + spGain
+        : 'With ' + fighterName(r.fighter, 'en') + ', you dealt ' + r.dmg + ' DMG and finished ' + bossName + '!\nUnlocked badge: 🐉 Boss Slayer\n⚡ Season +' + spGain + 'pt') +
+        (act.missionBonus ? (zh ? '（今日任务全清 +' + act.missionBonus + '）' : ' (Missions +' + act.missionBonus + ')') : ''),
+      fields: [
+        [zh ? '全服总输出' : 'Total Damage', raid.dmg + ' DMG · ' + raid.hits + (zh ? ' 次讨伐' : ' runs')],
+        [zh ? '你的贡献' : 'Your total', prev.dmg + ' DMG'],
+      ],
+      buttons: [[{ label: L[p.lang].raid, data: 'nav:raid' }, { label: L[p.lang].rank, data: 'nav:rank' }, { label: L[p.lang].lobby, data: 'nav:home' }]],
+    }));
+
+    // Gentle one-time celebration push to up to RAID_CELEB_PUSH_CAP other contributors.
+    const others = Object.keys(raid.players).filter((uid) => uid !== p.id).slice(0, RAID_CELEB_PUSH_CAP);
+    for (const uid of others) {
+      const ol = await langOf(b, uid);
+      const oz = ol === 'zh';
+      const oboss = (oz ? '超频·' : 'OVERCLOCKED ') + fighterName(raid.opp, ol);
+      b.push(uid, buildCard({
+        title: oz ? '🎉 全服世界Boss已被击杀！' : '🎉 Community Boss Defeated!',
+        text: oz
+          ? p.n + ' 完成了最后一击，推倒了本周Boss ' + oboss + '！感谢你的 ' + raid.players[uid].dmg + ' 点伤害贡献！'
+          : p.n + ' landed the final blow on ' + oboss + '! Thanks for your ' + raid.players[uid].dmg + ' DMG contribution!',
+        buttons: [[{ label: L[ol].raid, data: 'nav:raid' }, { label: L[ol].rank, data: 'nav:rank' }]],
+      }));
+    }
+    return;
+  }
+
+  b.reply(buildCard({
+    title: zh ? '🐉 世界Boss伤害已计入！' : '🐉 Raid Damage Recorded!',
+    text: (zh
+      ? '你使用 ' + fighterName(r.fighter, 'zh') + ' 对 ' + bossName + ' 造成了 ' + r.dmg + ' 点伤害！\n⚡ 赛季积分 +' + spGain
+      : 'With ' + fighterName(r.fighter, 'en') + ', you dealt ' + r.dmg + ' DMG to ' + bossName + '!\n⚡ Season +' + spGain + 'pt') +
+      (act.missionBonus ? (zh ? '（今日3项任务全清，额外 +' + act.missionBonus + '！）' : ' (All 3 daily missions done! +' + act.missionBonus + ' bonus!)') : ''),
+    fields: [
+      [zh ? '全服血条' : 'Shared HP', bar],
+      [zh ? '你的累计' : 'Your total', prev.dmg + ' DMG · ' + (zh ? '今日 ' : 'today ') + prev.dayRuns + '/' + RAID_DAILY_CAP],
+    ],
+    buttons: [
+      [{ label: zh ? '▶ 再打一轮Boss' : '▶ Raid again', url: raidUrl(wk, raid.opp, raid.seed) }],
+      [{ label: L[p.lang].raid, data: 'nav:raid' }, { label: L[p.lang].rank, data: 'nav:rank' }, { label: L[p.lang].lobby, data: 'nav:home' }],
+    ],
   }));
 }
 
@@ -517,20 +814,38 @@ async function reportDaily(b, p, r, now) {
 async function showRank(b, p, now) {
   const zh = p.lang === 'zh';
   const day = todayKey(now);
-  const [top, daily] = [parseJson(await b.kv.get('lb/top'), []), await loadDaily(b, day)];
+  const wk = weekKey(now);
+  const [top, daily, season, lastChamp] = [
+    parseJson(await b.kv.get('lb/top'), []),
+    await loadDaily(b, day),
+    parseJson(await b.kv.get('lb/s/' + wk), []),
+    await rolloverSeason(b, now),
+  ];
   const medals = ['🥇', '🥈', '🥉'];
   const lines = [zh ? '🏆 总排行（ELO）' : '🏆 Overall ranking (ELO)'];
   if (!top.length) lines.push(zh ? '还没有比赛记录。' : 'No matches yet.');
-  top.slice(0, 10).forEach((x, i) => lines.push((medals[i] || (i + 1) + '.') + ' ' + x.n + ' — ' + x.e + ' (' + x.w + (zh ? '胜' : 'W') + ' ' + x.l + (zh ? '负' : 'L') + ')'));
+  top.slice(0, 6).forEach((x, i) => lines.push((medals[i] || (i + 1) + '.') + ' ' + x.n + ' — ' + x.e + ' (' + x.w + (zh ? '胜' : 'W') + ' ' + x.l + (zh ? '负' : 'L') + ')'));
+
+  lines.push('', (zh ? '⚡ 本周赛季榜 ' : '⚡ Weekly Season ') + wk);
+  if (!season.length) lines.push(zh ? '本周还没有积分记录（打好友赛/每日/世界Boss均可赚积分）。' : 'No season points yet (play friend, daily, or raid).');
+  season.slice(0, 5).forEach((x, i) => lines.push((i === 0 ? '👑' : medals[i] || (i + 1) + '.') + ' ' + x.n + ' — ' + x.sp + (zh ? '分' : 'pt')));
+  if (lastChamp) {
+    lines.push((zh ? '🎖 上周赛季霸主（' + lastChamp.wk + '）：' : '🎖 Last Season Champ (' + lastChamp.wk + '): ') + lastChamp.n + ' (' + lastChamp.sp + (zh ? '分' : 'pt') + ')');
+  }
+
   lines.push('', zh ? '📅 今日每日挑战 ' + day : '📅 Daily fight ' + day);
   if (!daily.length) lines.push(zh ? '今天还没有人提交。' : 'No results yet today.');
-  daily.slice(0, 10).forEach((x, i) => lines.push((medals[i] || (i + 1) + '.') + ' ' + x.n + ' — ' + (x.w ? (zh ? '胜 ' : 'won ') : (zh ? '负 ' : 'lost ')) + x.m + '-' + x.o + ' · ' + fighterName(x.f, p.lang)));
+  daily.slice(0, 5).forEach((x, i) => lines.push((medals[i] || (i + 1) + '.') + ' ' + x.n + ' — ' + (x.w ? (zh ? '胜 ' : 'won ') : (zh ? '负 ' : 'lost ')) + x.m + '-' + x.o + ' · ' + fighterName(x.f, p.lang)));
+
   const rival = topRival(p);
   if (rival) lines.push('', (zh ? '🔥 宿敌：' : '🔥 Top rival: ') + rival.n + ' (' + rival.w + '-' + rival.l + (rival.d ? '-' + rival.d : '') + ')');
   b.reply(buildCard({
     title: zh ? '🏆 BLADE CIRCUIT 排行榜' : '🏆 BLADE CIRCUIT rankings',
     text: lines.join('\n'),
-    buttons: [[{ label: L[p.lang].challenge, data: 'ch:new' }, { label: L[p.lang].daily, data: 'nav:daily' }, { label: L[p.lang].lobby, data: 'nav:home' }]],
+    buttons: [
+      [{ label: L[p.lang].raid, data: 'nav:raid' }, { label: L[p.lang].daily, data: 'nav:daily' }],
+      [{ label: L[p.lang].challenge, data: 'ch:new' }, { label: L[p.lang].lobby, data: 'nav:home' }],
+    ],
   }));
 }
 
@@ -559,19 +874,35 @@ async function showDaily(b, p, now) {
   }));
 }
 
-function showProfile(b, p) {
+function showProfile(b, p, now) {
   const zh = p.lang === 'zh';
   const rival = topRival(p);
+  const today = todayKey(now);
+  const wk = weekKey(now);
+  const sp = p.swk === wk ? p.sp : 0;
+  const ms = getMissions(p, today);
+  const mDone = (ms.daily ? 1 : 0) + (ms.raid ? 1 : 0) + (ms.friend ? 1 : 0);
+  const mStr = (ms.daily ? '✅' : '⬜') + (zh ? '每日 ' : 'Daily ') +
+    (ms.raid ? '✅' : '⬜') + (zh ? '世界Boss ' : 'Raid ') +
+    (ms.friend ? '✅' : '⬜') + (zh ? '好友赛' : 'Friend') + ' (' + mDone + '/3)';
+  const badges = badgeLabels(p.bd, p.lang);
+  const fields = [
+    [zh ? '段位 · 评分' : 'Rank · ELO', rankTitle(p.e, p.lang) + ' · ' + p.e + ' ELO'],
+    [zh ? '战绩 · 连胜' : 'Record · Streak', p.w + (zh ? '胜 ' : 'W ') + p.l + (zh ? '负 ' : 'L ') + p.d + (zh ? '平' : 'D') + ' · 🔥' + (p.s || 0) + '/' + (p.bs || 0)],
+    [zh ? '本周赛季积分' : 'Season Points', '⚡ ' + sp + (zh ? ' 分（' + wk + '）' : ' pt (' + wk + ')')],
+    [zh ? '每日活跃连击' : 'Daily Streak', '📅 ' + (p.ds || 0) + (zh ? ' 天（最高 ' + (p.bds || 0) + '）' : 'd (best ' + (p.bds || 0) + ')')],
+    [zh ? '今日任务 (+25)' : 'Daily Missions', mStr],
+    [zh ? '世界Boss总输出' : 'Total Raid DMG', '🐉 ' + (p.rd || 0) + ' DMG'],
+    [zh ? '宿敌' : 'Top rival', rival ? rival.n + ' (' + rival.w + '-' + rival.l + ')' : (zh ? '暂无' : 'none yet')],
+  ];
+  if (badges) fields.push([zh ? '荣誉称号' : 'Badges', badges]);
   b.reply(buildCard({
-    title: (zh ? '📊 ' : '📊 ') + p.n,
-    fields: [
-      [zh ? '段位' : 'Rank', rankTitle(p.e, p.lang)],
-      [zh ? '评分' : 'Rating', p.e + ' ELO'],
-      [zh ? '战绩' : 'Record', p.w + (zh ? '胜 ' : 'W ') + p.l + (zh ? '负 ' : 'L ') + p.d + (zh ? '平' : 'D')],
-      [zh ? '连胜' : 'Streak', '🔥 ' + (p.s || 0) + (zh ? ' · 最高 ' : ' · best ') + (p.bs || 0)],
-      [zh ? '宿敌' : 'Top rival', rival ? rival.n + ' (' + rival.w + '-' + rival.l + ')' : (zh ? '暂无' : 'none yet')],
+    title: '📊 ' + p.n,
+    fields,
+    buttons: [
+      [{ label: L[p.lang].raid, data: 'nav:raid' }, { label: L[p.lang].challenge, data: 'ch:new' }],
+      [{ label: L[p.lang].rank, data: 'nav:rank' }, { label: L[p.lang].lobby, data: 'nav:home' }],
     ],
-    buttons: [[{ label: L[p.lang].challenge, data: 'ch:new' }, { label: L[p.lang].lobby, data: 'nav:home' }]],
   }));
 }
 
@@ -581,132 +912,112 @@ async function showMine(b, p, now) {
   rows.sort((x, y) => (y.t0 || 0) - (x.t0 || 0));
   if (!rows.length) { b.reply(zh ? '你还没有挑战。点 ⚔ 挑战好友 开始。' : 'You have no challenges yet. Tap ⚔ Challenge friend to start.'); return; }
   const lines = rows.slice(0, 8).map((c) => {
-    const other = c.a === p.id ? (c.bn || (zh ? '等待好友' : 'waiting')) : c.an;
-    let st;
-    if (c.st === 'done') st = c.res === 'draw' ? (zh ? '平局' : 'draw') : c.res === p.id ? (zh ? '胜' : 'won') : (zh ? '负' : 'lost');
-    else if (!c.b) st = (zh ? '等待好友 · 发送 BC-' : 'waiting · send BC-') + c.code;
-    else st = (c.a === p.id ? c.ra : c.rb) ? (zh ? '等对方结果' : 'waiting for their result') : (zh ? '待你提交结果' : 'play & report');
-    return 'BC-' + c.code + ' · ' + other + ' · ' + st;
+    const other = c.a === p.id ? (c.bn || (zh ? '等待加入' : 'waiting')) : c.an;
+    const st = c.st === 'done' ? (c.res === 'draw' ? (zh ? '平局' : 'draw') : c.res === p.id ? (zh ? '胜' : 'won') : (zh ? '负' : 'lost')) : (c.b ? (zh ? '进行中' : 'in progress') : (zh ? '待加入' : 'open'));
+    return 'BC-' + c.code + ' · vs ' + other + ' · ' + st;
   });
-  b.reply(buildCard({ title: zh ? '⚔ 我的挑战' : '⚔ My challenges', text: lines.join('\n'), buttons: [[{ label: L[p.lang].lobby, data: 'nav:home' }]] }));
-}
-
-function showHelp(b, p, now) {
-  const zh = p.lang === 'zh';
-  const day = todayKey(now);
-  const ds = setupFor(dailyKey(day));
-  const text = zh
-    ? [
-      '怎么玩：',
-      '1. ⚔ 挑战好友（或发送「挑战」）→ 得到挑战码，例如 BC-7K4M，发给好友。',
-      '2. 好友添加本服务号，发送挑战码加入。双方点 ▶ 开始挑战，打开同一个对局。',
-      '3. 游戏里选你的角色，对战指定的电脑对手。结束后复制结果码，例如 BC-7K4M-W21-STEEL-XXX，发给我。',
-      '4. 双方都提交后，我会判定胜负、更新排行榜，并通知对方。',
-      '',
-      '📅 每日挑战：每天同一个电脑对手，比谁成绩更好。',
-      '🏆 排行：发送「排行」。我的挑战：发送「我的」。',
-      '取消等待中的挑战：发送「取消」。切换语言：发送「语言」。',
-      '',
-      '游戏操作：方向键移动 / ↑跳 / ↓防，J 轻击，K 重击，L 特技，U 或空格 超必杀。',
-      '说明：结果由玩家自报，属于友谊赛，请公平对战。',
-      '',
-      'English: challenge · join BC-XXXX · rank · daily · help · send your result code after playing.',
-    ].join('\n')
-    : [
-      'How to play:',
-      '1. ⚔ Challenge friend (or send "challenge") → you get a code like BC-7K4M. Send it to a friend.',
-      '2. Your friend adds this Service Account and sends the code to join. Both tap ▶ Play challenge to open the same fight.',
-      '3. In the game, pick your fighter and beat the assigned CPU opponent. Copy the result code at the end, like BC-7K4M-W21-STEEL-XXX, and send it to me.',
-      '4. When both players have reported, I decide the winner, update the rankings and tell the other player.',
-      '',
-      '📅 Daily fight: the same CPU opponent for everyone each day.',
-      '🏆 Rankings: send "rank". My challenges: send "mine".',
-      'Cancel open challenges: send "cancel". Switch language: send "lang".',
-      '',
-      'Game controls: Arrows move / ↑ jump / ↓ block, J light, K heavy, L special, U or Space super.',
-      'Note: results are self-reported friendly matches, so please play fair.',
-      '',
-      '中文：挑战 · 发送 BC-XXXX 加入 · 排行 · 每日 · 帮助 · 打完发送结果码。',
-    ].join('\n');
   b.reply(buildCard({
-    title: zh ? '❓ BLADE CIRCUIT 帮助' : '❓ BLADE CIRCUIT help',
-    text,
-    buttons: [[{ label: L[p.lang].play, url: GAME_URL }, { label: L[p.lang].daily, url: dailyUrl(day, ds.opp, ds.seed) }], [{ label: L[p.lang].challenge, data: 'ch:new' }, { label: L[p.lang].lobby, data: 'nav:home' }]],
+    title: zh ? '📋 我的挑战' : '📋 My challenges',
+    text: lines.join('\n'),
+    buttons: [[{ label: L[p.lang].challenge, data: 'ch:new' }, { label: L[p.lang].my, data: 'nav:profile' }, { label: L[p.lang].lobby, data: 'nav:home' }]],
   }));
 }
 
-// ---------------------------------------------------------------- routing
+function showHelp(b, p) {
+  const zh = p.lang === 'zh';
+  b.reply(buildCard({
+    title: zh ? '❓ BLADE CIRCUIT 帮助' : '❓ BLADE CIRCUIT help',
+    text: zh
+      ? '1. 点 ▶ 开始游戏 直接开打（手机横竖屏优化、支持战绩卡片分享和「挑战我的分数」链接）。\n' +
+        '2. 点 🐉 世界Boss（或发「boss」）全服共打共享血条，打完发团本伤害码给我。\n' +
+        '3. 点 ⚔ 挑战好友（或发「挑战」）生成挑战码，发给好友；好友发给我即可加入。\n' +
+        '4. 点 📅 每日挑战（或发「每日」）每天 00:00 换对手，冲每日榜和每周赛季榜。\n' +
+        '5. 常用指令：大厅 / 世界boss / 挑战 / 排行 / 每日 / 战绩 / 任务 / 我的 / 取消 / 语言'
+      : '1. Tap ▶ Play to fight (mobile portrait & landscape controls, shareable victory cards & beat-my-score links).\n' +
+        '2. Tap 🐉 Boss Raid (or send "boss") to chip down the shared weekly Boss HP bar.\n' +
+        '3. Tap ⚔ Challenge friend (or send "challenge") for a code to share with a friend.\n' +
+        '4. Tap 📅 Daily fight (or send "daily") for today\'s seeded fight & weekly Season points.\n' +
+        '5. Commands: lobby / boss / challenge / rank / daily / profile / missions / mine / cancel / lang',
+    buttons: [[{ label: L[p.lang].raid, data: 'nav:raid' }, { label: L[p.lang].my, data: 'nav:profile' }, { label: L[p.lang].lobby, data: 'nav:home' }]],
+  }));
+}
 
-const CMD = {
-  home: ['menu', 'home', 'start', 'lobby', 'hi', 'hello', '菜单', '大厅', '开始', '你好'],
-  help: ['help', '/help', '帮助', '怎么玩', '?'],
-  challenge: ['challenge', 'duel', 'fight', 'new', '挑战', '挑战好友', '对战'],
-  rank: ['rank', 'ranking', 'rankings', 'leaderboard', 'top', '排行', '排行榜', '排名'],
-  daily: ['daily', 'daily fight', '每日', '每日挑战'],
-  mine: ['mine', 'my', 'status', '我的', '我的挑战', '战绩'],
-  cancel: ['cancel', '取消'],
-  lang: ['lang', 'language', '语言', '中文', 'english'],
-};
+// ---------------------------------------------------------------- router
 
-function command(text) {
-  const s = text.toLowerCase().replace(/^[\/!！]/, '').trim();
-  for (const [k, list] of Object.entries(CMD)) if (list.includes(s)) return k;
+async function route(b, p, data, now) {
+  if (data === 'nav:home') { b.reply(lobbyCard(p, now, false)); return; }
+  if (data === 'nav:rank') { await showRank(b, p, now); return; }
+  if (data === 'nav:daily') { await showDaily(b, p, now); return; }
+  if (data === 'nav:raid') { await showRaid(b, p, now); return; }
+  if (data === 'nav:help') { showHelp(b, p); return; }
+  if (data === 'nav:profile') { showProfile(b, p, now); return; }
+  if (data === 'nav:mine') { await showMine(b, p, now); return; }
+  if (data === 'set:lang') { p.lang = p.lang === 'zh' ? 'en' : 'zh'; saveUser(b, p); b.reply(lobbyCard(p, now, false)); return; }
+  if (data === 'ch:new') { await createChallenge(b, p, now, ''); return; }
+  if (data.startsWith('ch:vs:')) { await createChallenge(b, p, now, data.slice(6)); return; }
+  if (data.startsWith('ch:cancel:')) { await cancelChallenges(b, p, now, data.slice(10)); return; }
+  if (data.startsWith('join:')) { await joinChallenge(b, p, data.slice(5).toUpperCase(), now); return; }
   return null;
 }
 
-async function route(b, p, action, now) {
-  if (action === 'nav:home') return b.reply(lobbyCard(p, now, false));
-  if (action === 'nav:help' || action === 'help') return showHelp(b, p, now);
-  if (action === 'nav:rank' || action === 'rank') return showRank(b, p, now);
-  if (action === 'nav:daily' || action === 'daily') return showDaily(b, p, now);
-  if (action === 'nav:mine' || action === 'mine') return showMine(b, p, now);
-  if (action === 'ch:new' || action === 'challenge') return createChallenge(b, p, now);
-  if (action.startsWith('ch:cancel:')) return cancelChallenges(b, p, now, action.slice(10).toUpperCase());
-  if (action === 'cancel') return cancelChallenges(b, p, now);
-  if (action.startsWith('ch:vs:')) return createChallenge(b, p, now, action.slice(6));
-  if (action.startsWith('join:')) return joinChallenge(b, p, action.slice(5).toUpperCase(), now);
-  if (action === 'set:lang' || action === 'lang') {
-    p.lang = p.lang === 'zh' ? 'en' : 'zh';
-    saveUser(b, p);
-    return b.reply(lobbyCard(p, now, false));
-  }
-  if (action === 'home') return b.reply(lobbyCard(p, now, false));
-  return null;
-}
-
-async function handleText(b, user, text, now) {
-  const raw = String(text || '').trim().slice(0, 500);
-  const p = await getUser(b, user, now, raw);
+async function handleText(b, user, rawText, now) {
+  const text = String(rawText || '').trim();
+  const p = await getUser(b, user, now);
   saveUser(b, p);
-  if (!raw) return b.reply(lobbyCard(p, now, false));
 
-  if (looksLikeResultCode(raw) || /^BC-/i.test(raw) && /-[WL]\d\d-/i.test(raw)) {
-    const r = parseResultCode(raw);
-    if (!r) {
+  // 1. Weekly Boss Raid result code
+  const raidParsed = parseRaidCode(text);
+  if (raidParsed) {
+    if (raidParsed.error) {
       const zh = p.lang === 'zh';
-      b.reply(zh ? '结果码格式不对。请从游戏结束画面完整复制，例如 BC-7K4M-W21-STEEL-XXX。' : 'That result code is not valid. Copy it exactly from the game\'s end screen, like BC-7K4M-W21-STEEL-XXX.');
+      b.reply(zh ? '团本伤害码校验失败，请直接复制游戏里显示的完整结果码再发给我。' : 'That raid code did not pass verification. Please copy the exact code shown in the game.');
       return;
     }
-    if (r.error) {
-      const zh = p.lang === 'zh';
-      b.reply(zh ? '结果码校验失败，可能复制错了。请回到游戏结束画面重新复制。' : 'That result code failed its check, maybe a typo. Copy it again from the game\'s end screen.');
-      return;
-    }
-    return reportResult(b, p, r, now);
+    return reportRaid(b, p, raidParsed, now);
+  }
+  if (looksLikeRaidCode(text)) {
+    const zh = p.lang === 'zh';
+    b.reply(zh ? '团本伤害码格式有误，请直接复制游戏里显示的完整结果码。' : 'That looks like a raid code, but the format is invalid. Please copy the exact code from the game.');
+    return;
   }
 
-  const cmd = command(raw);
-  if (cmd) { await route(b, p, cmd, now); return; }
+  // 2. Friend challenge or Daily result code
+  const parsed = parseResultCode(text);
+  if (parsed) {
+    if (parsed.error) {
+      const zh = p.lang === 'zh';
+      b.reply(zh ? '结果码校验失败，请直接复制游戏里显示的完整结果码再发给我。' : 'That result code did not pass verification. Please copy the exact code shown in the game.');
+      return;
+    }
+    return reportResult(b, p, parsed, now);
+  }
+  if (looksLikeResultCode(text)) {
+    const zh = p.lang === 'zh';
+    b.reply(zh ? '结果码格式有误，请直接复制游戏里显示的完整结果码。' : 'That looks like a result code, but the format is invalid. Please copy the exact code from the game.');
+    return;
+  }
 
-  const code = parseChallengeCode(raw);
+  const low = text.toLowerCase().replace(/^\//, '');
+  if (!low || /^(hi|hello|start|menu|home|lobby|你好|大厅|菜单|开始)$/.test(low)) { b.reply(lobbyCard(p, now, false)); return; }
+  if (/^(help|规则|帮助|怎么玩|\?)$/.test(low)) { showHelp(b, p); return; }
+  if (/^(boss|raid|worldboss|世界boss|团本|讨伐|打boss)$/.test(low)) { await showRaid(b, p, now); return; }
+  if (/^(rank|ranks|leaderboard|top|season|排行|排行榜|榜单|赛季)$/.test(low)) { await showRank(b, p, now); return; }
+  if (/^(daily|每日|每日挑战|今日)$/.test(low)) { await showDaily(b, p, now); return; }
+  if (/^(challenge|new|fight|pk|挑战|约战|发起挑战)$/.test(low)) { await createChallenge(b, p, now, ''); return; }
+  if (/^(profile|me|stats|record|missions|mission|任务|成就|战绩|我的战绩)$/.test(low)) { showProfile(b, p, now); return; }
+  if (/^(mine|my|challenges|我的|我的挑战)$/.test(low)) { await showMine(b, p, now); return; }
+  if (/^(cancel|取消)$/.test(low)) { await cancelChallenges(b, p, now, ''); return; }
+  if (/^(lang|language|english|中文|en|zh|语言)$/.test(low)) { p.lang = p.lang === 'zh' ? 'en' : 'zh'; saveUser(b, p); b.reply(lobbyCard(p, now, false)); return; }
+
+  const code = parseChallengeCode(text);
   if (code) return joinChallenge(b, p, code, now);
 
   const zh = p.lang === 'zh';
   b.reply(buildCard({
     title: zh ? '没看懂这句话' : 'I did not understand that',
     text: zh
-      ? '可以发送：挑战 · 好友的挑战码（如 BC-7K4M）· 游戏结果码 · 排行 · 每日 · 帮助'
-      : 'Try: challenge · a friend\'s code (like BC-7K4M) · your result code from the game · rank · daily · help',
+      ? '可以发送：世界boss · 挑战 · 好友的挑战码（如 BC-7K4M）· 游戏结果码 · 排行 · 每日 · 战绩 · 帮助'
+      : 'Try: boss · challenge · a friend\'s code (like BC-7K4M) · your result code · rank · daily · profile · help',
     buttons: lobbyButtons(p, now),
   }));
 }
@@ -717,6 +1028,7 @@ async function cleanup(b, now) {
   const last = Number(await b.kv.get('meta/clean')) || 0;
   if (now - last < 3600 * 1000) return;
   b.kv.put('meta/clean', String(now));
+  await rolloverSeason(b, now);
   for (const { key, value } of await listAll(b, 'c/')) {
     const c = parseJson(value);
     if (!c) { b.kv.delete(key); continue; }
@@ -726,6 +1038,14 @@ async function cleanup(b, now) {
   const cutoff = todayKey(now - DAILY_KEEP_DAYS * 24 * 3600 * 1000);
   for (const { key } of await listAll(b, 'dl/')) {
     if (key.slice(3) < cutoff) b.kv.delete(key);
+  }
+  // Keep recent 3 weeks of season boards & raids so KV stays tiny.
+  const keepWeeks = new Set([weekKey(now), prevWeekKey(now), weekKey(now - 14 * 86400 * 1000)]);
+  for (const { key } of await listAll(b, 'rd/')) {
+    if (!keepWeeks.has(key.slice(3))) b.kv.delete(key);
+  }
+  for (const { key } of await listAll(b, 'lb/s/')) {
+    if (!keepWeeks.has(key.slice(5))) b.kv.delete(key);
   }
 }
 
@@ -746,7 +1066,6 @@ export default {
     const d = typeof data === 'string' ? data.slice(0, 256) : '';
     const handled = await route(b, p, d, now);
     if (handled === null) {
-      // Unknown or tampered data: fall back to treating the button label as typed text.
       if (text) await handleText(b, user, text, now);
       else b.reply(lobbyCard(p, now, false));
     }
@@ -757,4 +1076,4 @@ export default {
   },
 };
 
-export const _internal = { FIGHTERS };
+export const _internal = { FIGHTERS, migrateUser };

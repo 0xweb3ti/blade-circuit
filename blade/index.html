@@ -2,39 +2,94 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>BLADE CIRCUIT · 像素格斗 (27 Chibi Fighters)</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-html,body{width:100%;min-height:100%;background:#090b12;color:#e8ecf8;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;overflow-x:hidden}
-.wrap{max-width:960px;margin:0 auto;padding:10px 12px 18px;display:flex;flex-direction:column;gap:10px}
-.topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:#111524;border:1px solid #262e4a;border-radius:10px}
-.brand{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:.05em;font-size:15px}
-.brand .dot{width:10px;height:10px;border-radius:2px;background:linear-gradient(135deg,#29d4ff 50%,#ff7a1a 50%);box-shadow:0 0 8px #ff7a1a}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+html,body{width:100%;min-height:100%;min-height:100dvh;background:#090b12;color:#e8ecf8;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;overflow-x:hidden;overscroll-behavior:none;touch-action:manipulation}
+.wrap{max-width:960px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));display:flex;flex-direction:column;gap:8px}
+.topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:7px 10px;background:#111524;border:1px solid #262e4a;border-radius:10px}
+.brand{display:flex;align-items:center;gap:7px;font-weight:800;letter-spacing:.04em;font-size:14px}
+.brand .dot{width:10px;height:10px;border-radius:2px;background:linear-gradient(135deg,#29d4ff 50%,#ff7a1a 50%);box-shadow:0 0 8px #ff7a1a;flex:none}
 .brand .sub{font-size:11px;color:#8e9ab8;font-weight:600}
-.bar-btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.btn{background:#1a2036;color:#e8ecf8;border:1px solid #303a5c;border-radius:7px;padding:5px 10px;font:600 12px/1.2 inherit;cursor:pointer;transition:transform .06s,border-color .12s,background .12s}
+.bar-btns{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.btn{background:#1a2036;color:#e8ecf8;border:1px solid #303a5c;border-radius:7px;padding:5px 9px;font:600 12px/1.2 inherit;cursor:pointer;transition:transform .06s,border-color .12s,background .12s;white-space:nowrap}
 .btn:hover{border-color:#ff7a1a;background:#222a46}
 .btn:active{transform:translateY(1px)}
 .btn.active{background:#ff7a1a;color:#090b12;border-color:#ff9d4d}
-.stage-box{position:relative;width:100%;background:#06080f;border:2px solid #262e4a;border-radius:12px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.55)}
-canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;image-rendering:pixelated;image-rendering:crisp-edges;background:#070913;cursor:pointer}
-.pad{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:#111524;border:1px solid #262e4a;border-radius:10px;touch-action:none}
-.dpad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,44px);gap:6px}
-.acts{display:grid;grid-template-columns:repeat(2,74px);grid-template-rows:repeat(2,44px);gap:6px}
-.pbtn{display:flex;align-items:center;justify-content:center;background:#1a2138;color:#eef2ff;border:1px solid #364268;border-radius:8px;font:700 12px/1 inherit;cursor:pointer;touch-action:none}
-.pbtn:active,.pbtn.down{background:#2d3a62;border-color:#29d4ff;transform:scale(.96)}
-.pbtn.heavy{border-color:#ff7a1a}
+.btn.raid-btn{border-color:#e04868;color:#ff9cb0}
+.btn.raid-btn.active{background:#e04868;color:#fff;border-color:#ff7c98}
+.btn.prog-btn{border-color:#29d4ff;color:#8be9ff}
+.stage-box{position:relative;width:100%;background:#06080f;border:2px solid #262e4a;border-radius:12px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.55);touch-action:none}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;image-rendering:pixelated;image-rendering:crisp-edges;background:#070913;cursor:pointer;touch-action:none}
+.pad{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:#111524;border:1px solid #262e4a;border-radius:12px;touch-action:none}
+.dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,50px);gap:6px;touch-action:none}
+.acts{display:grid;grid-template-columns:repeat(2,82px);grid-template-rows:repeat(2,50px);gap:6px;touch-action:none}
+.pbtn{display:flex;align-items:center;justify-content:center;background:#1a2138;color:#eef2ff;border:1.5px solid #3a4770;border-radius:10px;font:800 13px/1 inherit;cursor:pointer;touch-action:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.pbtn:active,.pbtn.down{background:#2d3a62;border-color:#29d4ff;transform:scale(.94);box-shadow:0 0 12px rgba(41,212,255,.45)}
+.pbtn.heavy{border-color:#ff7a1a;color:#ffd0a8}
 .pbtn.spec{border-color:#29d4ff;color:#8be9ff}
 .pbtn.sup{border-color:#f5b82e;color:#ffe28a}
-.pbtn.sup.ready{background:#ff7a1a;color:#090b12;border-color:#ffd000;box-shadow:0 0 12px rgba(255,122,26,.75)}
+.pbtn.sup.ready{background:#ff7a1a;color:#090b12;border-color:#ffd000;box-shadow:0 0 16px rgba(255,122,26,.85);animation:supPulse .75s infinite alternate}
+@keyframes supPulse{from{transform:scale(1)}to{transform:scale(1.04)}}
 .legend{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:8px 12px;background:#0e1220;border:1px solid #202740;border-radius:9px;font-size:11px;color:#9aa6c4;line-height:1.5}
 .legend b{color:#e8ecf8}
-@media(max-width:600px){
-  .wrap{padding:6px 6px 14px;gap:7px}
-  .dpad{grid-template-columns:repeat(3,42px);grid-template-rows:repeat(2,42px);gap:5px}
-  .acts{grid-template-columns:repeat(2,66px);grid-template-rows:repeat(2,42px);gap:5px}
-  .pbtn{font-size:11px}
+/* Progression & Viral Panels */
+.prog-drawer{display:none;padding:10px 12px;background:#111524;border:1px solid #2b385e;border-radius:10px;font-size:12px;line-height:1.55}
+.prog-drawer.open{display:block}
+.prog-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:8px}
+.prog-card{background:#0b0f1d;border:1px solid #242f4f;border-radius:8px;padding:8px 10px}
+.prog-card h4{font-size:11px;color:#8be9ff;letter-spacing:.05em;margin-bottom:5px;text-transform:uppercase}
+.xp-bar{height:7px;background:#1b2238;border-radius:4px;overflow:hidden;margin:4px 0}
+.xp-fill{height:100%;background:linear-gradient(90deg,#29d4ff,#ff7a1a);transition:width .25s}
+.badge-list{display:flex;flex-wrap:wrap;gap:5px}
+.ach-pill{font-size:11px;padding:2px 7px;border-radius:99px;background:#161d34;border:1px solid #2d385c;color:#7a88ab}
+.ach-pill.on{background:#231c10;border-color:#ffd000;color:#ffe28a}
+.viral-panel{display:none;padding:11px 12px;background:linear-gradient(135deg,#13192e,#191326);border:1.5px solid #29d4ff;border-radius:12px;gap:10px;flex-direction:column}
+.viral-panel.open{display:flex}
+.viral-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.viral-preview{width:100%;max-width:440px;border-radius:8px;border:1px solid #35446e;display:block}
+.viral-actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.vbtn{background:#1b233d;color:#eef2ff;border:1px solid #3a4974;border-radius:8px;padding:8px 12px;font:800 12px/1.1 inherit;cursor:pointer}
+.vbtn.primary{background:linear-gradient(90deg,#ff7a1a,#ffb32c);color:#090b12;border:0}
+.vbtn.cyan{background:#29d4ff;color:#090b12;border:0}
+.vbtn:active{transform:scale(.97)}
+.bc-toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#0f162a;color:#ffd000;border:1px solid #ffd000;border-radius:99px;padding:7px 15px;font:700 12px/1.2 inherit;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,.6);max-width:92vw;text-align:center}
+.bc-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.target-banner{display:none;padding:8px 12px;border-radius:10px;border:1px solid #ffd000;background:linear-gradient(90deg,#241a0d,#14192d);font-size:12px;line-height:1.45;color:#ffe9a8}
+.target-banner.open{display:block}
+/* Portrait Mobile */
+@media(max-width:680px){
+  .wrap{padding:calc(5px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left));gap:6px}
+  .topbar{padding:6px 8px;gap:5px}
+  .brand .sub{display:none}
+  .bar-btns{overflow-x:auto;flex-wrap:nowrap;width:100%;padding-bottom:2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .bar-btns::-webkit-scrollbar{display:none}
+  .btn{padding:6px 9px;font-size:11px;flex:none}
+  .pad{padding:8px 8px;gap:6px}
+  .dpad{grid-template-columns:repeat(3,minmax(46px,15vw));grid-template-rows:repeat(2,52px);gap:5px}
+  .acts{grid-template-columns:repeat(2,minmax(68px,21vw));grid-template-rows:repeat(2,52px);gap:5px}
+  .pbtn{font-size:12px;border-radius:10px}
+  .legend{display:none}
+}
+@media(pointer:coarse){.legend{display:none}}
+/* Landscape Mobile Full-Screen Arcade Mode */
+@media(orientation:landscape) and (max-height:520px){
+  html,body{overflow:hidden;height:100dvh}
+  .wrap{max-width:none;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);gap:0;justify-content:center;align-items:center;position:relative}
+  .topbar{position:fixed;top:calc(4px + env(safe-area-inset-top));left:calc(6px + env(safe-area-inset-left));right:calc(6px + env(safe-area-inset-right));z-index:30;padding:4px 8px;background:rgba(13,17,32,.76);backdrop-filter:blur(6px);border-radius:8px;gap:4px}
+  .brand{font-size:11px}
+  .brand .sub{display:none}
+  .btn{padding:3px 7px;font-size:10px}
+  .stage-box{height:100dvh;width:auto;max-width:100vw;border:0;border-radius:0;display:flex;align-items:center;justify-content:center}
+  canvas{height:100dvh;width:auto;max-width:100vw}
+  .pad{position:fixed;left:0;right:0;bottom:0;z-index:25;background:transparent;border:0;padding:0 calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));pointer-events:none}
+  .dpad,.acts{pointer-events:auto;opacity:.82}
+  .dpad{grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,44px);gap:5px}
+  .acts{grid-template-columns:repeat(2,68px);grid-template-rows:repeat(2,44px);gap:5px}
+  .pbtn{background:rgba(20,27,48,.78);font-size:11px}
+  .legend,.prog-drawer,.target-banner{display:none!important}
+  .viral-panel.open{position:fixed;inset:calc(36px + env(safe-area-inset-top)) 12px calc(8px + env(safe-area-inset-bottom)) 12px;z-index:40;overflow-y:auto}
 }
 </style>
 </head>
@@ -49,16 +104,21 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;image-rendering:pi
     <div class="bar-btns">
       <button class="btn active" id="bArcade">ARCADE</button>
       <button class="btn" id="bVs">VS AI</button>
+      <button class="btn raid-btn" id="bRaid">🐉 RAID</button>
       <button class="btn" id="b2p">2P LOCAL</button>
       <button class="btn" id="bMenu">ROSTER</button>
+      <button class="btn prog-btn" id="bProg">🏅 LV.1</button>
       <button class="btn" id="bHead" aria-pressed="true" title="STYLE: 3D PIXEL / CRT">STYLE: 3D PIXEL</button>
       <button class="btn" id="bSfx">SFX: ON</button>
       <button class="btn" id="bLang">中文</button>
     </div>
   </div>
+  <div class="target-banner" id="targetBanner"></div>
+  <div class="prog-drawer" id="progDrawer"></div>
   <div class="stage-box">
     <canvas id="cv" width="960" height="540" tabindex="0" style="outline: none"></canvas>
   </div>
+  <div class="viral-panel" id="viralPanel"></div>
   <div class="pad" id="pad">
     <div class="dpad">
       <div></div>
@@ -77,6 +137,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;image-rendering:pi
   </div>
   <div class="legend" id="uiLegend"></div>
 </div>
+<div class="bc-toast" id="bcToast"></div>
 <script>
 (() => {
 "use strict";
@@ -89,7 +150,7 @@ const I18N = {
   en: {
     title: "BLADE CIRCUIT · 像素格斗",
     sub: "27 CHIBI FIGHTERS · DeWEB 60FPS",
-    arcade: "ARCADE", vs: "VS AI", p2: "2P LOCAL", sel: "ROSTER",
+    arcade: "ARCADE", vs: "VS AI", raid: "🐉 RAID", p2: "2P LOCAL", sel: "ROSTER",
     sfxOn: "SFX: ON", sfxOff: "SFX: OFF", langBtn: "中文",
     pL: "LIGHT", pH: "HEAVY", pS: "SPECIAL", pU: "SUPER",
     pickP1: "PICKING P1", pickP2: "PICKING P2", random: "RAND",
@@ -104,7 +165,7 @@ const I18N = {
   zh: {
     title: "BLADE CIRCUIT · 像素格斗",
     sub: "27位Q版像素角色 · DeWEB 60帧",
-    arcade: "闯关模式", vs: "单人对战", p2: "双人同屏", sel: "选人",
+    arcade: "闯关模式", vs: "单人对战", raid: "🐉 世界Boss", p2: "双人同屏", sel: "选人",
     sfxOn: "音效: 开", sfxOff: "音效: 关", langBtn: "EN",
     pL: "轻击", pH: "重击", pS: "特技", pU: "超必杀",
     pickP1: "正在选 P1", pickP2: "正在选 P2", random: "随机",
@@ -216,11 +277,76 @@ let lang = "en", mode = "arcade", screen = "select";
 let p1Pick = 0, p2Pick = 1, pickSlot = 1;
 let ladder = [1, 4, 7, 12, 14], ladderIdx = 0;
 
-let f1, f2, projs = [], parts = [], ghosts = [], floats = [];
+let f1, f2, projs = [], parts = [], ghosts = [], floats = [], rings = [];
 let roundNum = 1, p1Wins = 0, p2Wins = 0, timer = 99, timerTick = 0;
 let phase = "intro", phaseTick = 0, bannerText = "", bannerSub = "";
 let hitstop = 0, shake = 0, superFlash = 0, superLabel = "";
 let camX = 0, tick = 0, matchWinner = 0;
+let koSlowTick = 0, koFlash = 0;
+let matchMaxCombo = 0, matchDmgDealt = 0, matchPerfect = false, raidDmg = 0;
+let p1ComboDisp = { n: 0, dmg: 0, tick: 0 }, p2ComboDisp = { n: 0, dmg: 0, tick: 0 };
+let overHandled = false;
+
+function haptic(pat) {
+  try { if (navigator.vibrate) navigator.vibrate(pat); } catch {}
+}
+
+// Offline-safe storage + Progression (XP, Level, Mastery, Daily Missions, Streak, Achievements)
+const _memStore = Object.create(null);
+function safeGet(k) { try { return window.localStorage ? window.localStorage.getItem(k) : _memStore[k] ?? null; } catch { return _memStore[k] ?? null; } }
+function safeSet(k, v) { _memStore[k] = v; try { if (window.localStorage) window.localStorage.setItem(k, v); } catch {} }
+function utc8Today() { return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10); }
+function utc8Week() {
+  const d = new Date(Date.now() + 8 * 3600 * 1000);
+  const dn = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dn);
+  const ys = Date.UTC(d.getUTCFullYear(), 0, 1);
+  const wn = Math.ceil((((d.getTime() - ys) / 86400000) + 1) / 7);
+  return d.getUTCFullYear() + "W" + String(wn).padStart(2, "0");
+}
+const PROG_KEY = "blade_circuit_prog_v2";
+const ACH_DEFS = [
+  { id: "first_win", en: "First Blood", zh: "首胜达人" },
+  { id: "perfect", en: "Flawless KO", zh: "满血完胜" },
+  { id: "combo5", en: "5-Hit Combo", zh: "五连暴击" },
+  { id: "arcade_champ", en: "Arcade Champ", zh: "闯关总冠军" },
+  { id: "raider", en: "Boss Raider", zh: "世界Boss讨伐者" },
+  { id: "challenger", en: "Challenge Accepted", zh: "挑战应战者" },
+  { id: "explorer5", en: "5-Fighter Roster", zh: "五将精通" },
+  { id: "streak3", en: "3-Win Streak", zh: "三连胜" },
+];
+function loadProg() {
+  const def = { xp: 0, wins: 0, losses: 0, bestCombo: 0, winStreak: 0, bestWinStreak: 0, dailyStreak: 0, bestDailyStreak: 0, lastDay: "", mastery: {}, missions: { day: "", win1: 0, combo4: 0, play2: 0, plays: 0 }, ach: [], raidBest: 0 };
+  try {
+    const raw = safeGet(PROG_KEY);
+    if (!raw) return def;
+    const p = JSON.parse(raw);
+    return Object.assign(def, p, { mastery: Object.assign({}, p.mastery), missions: Object.assign(def.missions, p.missions), ach: Array.isArray(p.ach) ? p.ach : [] });
+  } catch { return def; }
+}
+let PROG = loadProg();
+function saveProg() { safeSet(PROG_KEY, JSON.stringify(PROG)); }
+function progLevel(xp) { return 1 + Math.floor(Math.sqrt(Math.max(0, xp) / 40)); }
+function progTitle(lv, zh) {
+  if (lv >= 15) return zh ? "超频霸主" : "GRAND OVERCLOCK";
+  if (lv >= 10) return zh ? "赛博传奇" : "CYBER LEGEND";
+  if (lv >= 6) return zh ? "刀锋大师" : "BLADE MASTER";
+  if (lv >= 3) return zh ? "电路格斗家" : "CIRCUIT FIGHTER";
+  return zh ? "新手拳手" : "ROOKIE";
+}
+function masteryStars(id) {
+  const w = (PROG.mastery && PROG.mastery[id]) || 0;
+  return w >= 7 ? 3 : w >= 3 ? 2 : w >= 1 ? 1 : 0;
+}
+let _toastTimer = 0;
+function showToast(msg) {
+  const el = document.getElementById("bcToast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
 
 function buildLadder() {
   const pool = [];
@@ -252,23 +378,39 @@ function makeFighter(idx, slot) {
 
 function startMatch(resetScore = true) {
   if (mode === "arcade" && resetScore) p2Pick = ladder[ladderIdx];
-  if (resetScore) { roundNum = 1; p1Wins = 0; p2Wins = 0; matchWinner = 0; }
+  if (resetScore) {
+    roundNum = 1; p1Wins = 0; p2Wins = 0; matchWinner = 0;
+    matchMaxCombo = 0; matchDmgDealt = 0; matchPerfect = false; raidDmg = 0; overHandled = false;
+    const vp = document.getElementById("viralPanel");
+    if (vp) vp.classList.remove("open");
+  }
   startRound();
-  versusTick = 120;
+  versusTick = mode === "raid" ? 90 : 120;
   screen = "fight";
 }
 
 function startRound() {
   f1 = makeFighter(p1Pick, 1);
   f2 = makeFighter(p2Pick, 2);
-  projs = []; parts = []; ghosts = []; floats = [];
-  timer = 99; timerTick = 0;
-  versusTick = 0;
-  hitstop = 0; shake = 0; superFlash = 0;
+  if (mode === "raid") {
+    f2.hp = 999; f2.maxHp = 999; f2.dispHp = 999;
+    timer = 60;
+  } else {
+    timer = 99;
+  }
+  projs = []; parts = []; ghosts = []; floats = []; rings = [];
+  p1ComboDisp = { n: 0, dmg: 0, tick: 0 }; p2ComboDisp = { n: 0, dmg: 0, tick: 0 };
+  timerTick = 0; versusTick = 0;
+  hitstop = 0; shake = 0; superFlash = 0; koSlowTick = 0; koFlash = 0;
   phase = "intro"; phaseTick = 78;
   const T = I18N[lang];
-  bannerText = lang === "zh" ? (T.round + " " + roundNum + " 回合") : (T.round + " " + roundNum);
-  bannerSub = mode === "arcade" ? (T.stage + " " + (ladderIdx + 1) + "/" + ladder.length + " · " + (lang === "zh" ? f2.c.zh : f2.c.name)) : "";
+  if (mode === "raid") {
+    bannerText = lang === "zh" ? "世界BOSS 讨伐!" : "BOSS RAID!";
+    bannerSub = (lang === "zh" ? "60秒全力输出 · 超频·" : "60s MAX DAMAGE · OVERCLOCKED ") + (lang === "zh" ? f2.c.zh : f2.c.name);
+  } else {
+    bannerText = lang === "zh" ? (T.round + " " + roundNum + " 回合") : (T.round + " " + roundNum);
+    bannerSub = mode === "arcade" ? (T.stage + " " + (ladderIdx + 1) + "/" + ladder.length + " · " + (lang === "zh" ? f2.c.zh : f2.c.name)) : "";
+  }
   playSfx("bell");
 }
 
@@ -374,31 +516,49 @@ function applyHit(att, def, defInp, m, hx, hy) {
   const blocked = isBlocking(def, defInp);
   const dmg = blocked ? m.chip : m.dmg;
   def.hp = Math.max(0, def.hp - dmg);
+  if (att.slot === 1) {
+    matchDmgDealt += dmg;
+    if (mode === "raid") raidDmg = Math.min(999, raidDmg + dmg);
+  }
   att.meter = Math.min(100, att.meter + (m.mg || 8));
   def.meter = Math.min(100, def.meter + (blocked ? 6 : 10));
   const dir = att.x < def.x ? 1 : -1;
   if (blocked) {
     def.vx = dir * m.kb * 0.55;
     playSfx("block");
+    haptic(8);
     spawnSparks(hx, hy, "#6ce5ff", 8, 2.6);
+    rings.push({ x: hx, y: hy, r: 4, maxR: 20, col: "#6ce5ff", life: 10, maxLife: 10 });
     addFloat(hx, hy - 14, I18N[lang].block, "#6ce5ff");
     hitstop = Math.max(hitstop, 3);
   } else {
     def.vx = dir * m.kb;
     if (m.dmg >= 13 && def.y >= FLOOR) def.vy = -4.2;
     def.state = "hurt"; def.stTick = m.hs;
-    att.combo++; att.comboTick = 65;
-    playSfx(m.dmg >= 11 ? "heavy" : "light");
-    spawnSparks(hx, hy, att.c.trim, m.dmg >= 11 ? 16 : 10, m.dmg >= 11 ? 4.2 : 3.0);
-    spawnSparks(hx, hy, "#ffffff", 5, 2.4);
-    hitstop = Math.max(hitstop, m.dmg >= 11 ? 7 : 4);
-    shake = Math.max(shake, m.dmg >= 11 ? 6 : 3);
- hdFlash(hx, hy, att.c.proj, m.dmg >= 11 ? 1 : .35);
+    att.combo++; att.comboTick = 72;
+    if (att.slot === 1) {
+      if (att.combo > matchMaxCombo) matchMaxCombo = att.combo;
+      p1ComboDisp = { n: att.combo, dmg: (att.combo === 1 ? dmg : p1ComboDisp.dmg + dmg), tick: 75 };
+    } else {
+      p2ComboDisp = { n: att.combo, dmg: (att.combo === 1 ? dmg : p2ComboDisp.dmg + dmg), tick: 75 };
+    }
+    const heavy = m.dmg >= 11;
+    playSfx(heavy ? "heavy" : "light");
+    haptic(heavy ? 22 : 10);
+    spawnSparks(hx, hy, att.c.trim, heavy ? 18 : 10, heavy ? 4.4 : 3.0);
+    spawnSparks(hx, hy, "#ffffff", heavy ? 8 : 5, 2.6);
+    rings.push({ x: hx, y: hy, r: 5, maxR: heavy ? 36 : 22, col: heavy ? "#ffd000" : att.c.trim, life: heavy ? 14 : 10, maxLife: heavy ? 14 : 10 });
+    hitstop = Math.max(hitstop, heavy ? 8 : 4);
+    shake = Math.max(shake, heavy ? 7.5 : 3.5);
+    hdFlash(hx, hy, att.c.proj, heavy ? 1 : .35);
     if (att.combo >= 2) addFloat(def.x, def.y - 52, att.combo + " " + I18N[lang].hit, "#ffd000");
   }
   if (def.hp <= 0) {
-    def.state = "ko"; def.stTick = 999; def.vx = dir * 5.2; def.vy = -6.2;
-    hitstop = 12; shake = 10; playSfx("ko"); endRound(att.slot);
+    def.state = "ko"; def.stTick = 999; def.vx = dir * 5.6; def.vy = -6.6;
+    hitstop = 14; shake = 12; koSlowTick = 54; koFlash = 8;
+    rings.push({ x: hx, y: hy, r: 8, maxR: 72, col: "#ffd000", life: 22, maxLife: 22 });
+    haptic([35, 30, 65]);
+    playSfx("ko"); endRound(att.slot);
   }
 }
 
@@ -406,9 +566,18 @@ function endRound(winnerSlot) {
   if (phase === "ko") return;
   phase = "ko"; roundWinner = winnerSlot; hdFlash(winnerSlot === 1 ? f2.x : f1.x, FLOOR - 35, "#ffcf70", 1.3); superFlash = 0; phaseTick = 125;
   const T = I18N[lang];
+  if (mode === "raid") {
+    p1Wins = raidDmg > 0 ? 1 : 0; p2Wins = 0;
+    if (f1.hp > 0) f1.state = "victory";
+    bannerText = f2.hp <= 0 ? (lang === "zh" ? "BOSS 击破!" : "BOSS SLAIN!") : (lang === "zh" ? "讨伐结束!" : "RAID COMPLETE!");
+    bannerSub = (lang === "zh" ? "造成伤害 " : "TOTAL DAMAGE ") + raidDmg + " DMG";
+    return;
+  }
+  const perfect = winnerSlot === 1 && f1.hp >= f1.maxHp;
+  if (perfect) matchPerfect = true;
   if (winnerSlot === 1) { p1Wins++; f1.state = "victory"; }
   else if (winnerSlot === 2) { p2Wins++; f2.state = "victory"; }
-  bannerText = timer <= 0 ? T.timeOver : T.ko;
+  bannerText = timer <= 0 ? T.timeOver : (perfect ? (lang === "zh" ? "完美 K.O.!" : "PERFECT!") : T.ko);
   const wF = winnerSlot === 1 ? f1 : winnerSlot === 2 ? f2 : null;
   bannerSub = wF ? ((lang === "zh" ? wF.c.zh : wF.c.name) + " " + T.wins) : T.draw;
 }
@@ -522,10 +691,24 @@ function stepGame() {
     }
   } else if (phase === "ko") {
     phaseTick--;
+    if (koFlash > 0) koFlash--;
     if (phaseTick <= 0) {
-      if (p1Wins >= 2 || p2Wins >= 2) { matchWinner = p1Wins >= 2 ? 1 : 2; screen = "over"; }
+      if (mode === "raid") { matchWinner = raidDmg > 0 ? 1 : 2; screen = "over"; }
+      else if (p1Wins >= 2 || p2Wins >= 2) { matchWinner = p1Wins >= 2 ? 1 : 2; screen = "over"; }
       else { roundNum++; startRound(); }
     }
+  }
+  if (p1ComboDisp.tick > 0) p1ComboDisp.tick--;
+  if (p2ComboDisp.tick > 0) p2ComboDisp.tick--;
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const rg = rings[i];
+    rg.life--;
+    rg.r += (rg.maxR - rg.r) * 0.25;
+    if (rg.life <= 0) rings.splice(i, 1);
+  }
+  if (koSlowTick > 0) {
+    koSlowTick--;
+    if (koSlowTick % 3 !== 0) return;
   }
 
   const i1 = readInput(1);
@@ -2066,6 +2249,10 @@ function drawSelectScreen() {
     const sy = ty + 1;
     px(rx, ty - 1, tileW, ch + 1, is1 ? "rgba(41,212,255,0.12)" : is2 ? "rgba(255,140,43,0.12)" : "rgba(10,13,28,0.60)");
     drawPortrait(r, sx, sy, size, border, false, false, is1 || is2);
+    const mStars = masteryStars(r.id);
+    if (mStars > 0) {
+      artText("★".repeat(mStars), sx + 2, sy + size - 2, 7, "#ffd000", "left", size);
+    }
     if (is1 || is2) {
       const badge = is1 && is2 ? "1+2" : is1 ? "P1" : md === "2p" ? "P2" : "AI";
       const bw = badge === "1+2" ? 18 : 13;
@@ -2106,7 +2293,8 @@ function drawOverScreen() {
   artText(zh ? "胜利！" : "VICTORY", 75, 230, 13, "#ffd000", "center", 110);
   artText(zh ? wF.c.zh : wF.c.name, 344, 43, 23, won ? "#29d4ff" : "#ffb36b", "center", 238);
   artText(T.wins, 344, 63, 12, "#ffffff", "center", 238);
-  artText(p1Wins + "  -  " + p2Wins, 344, 96, 22, "#ffffff");
+  artText(md === "raid" ? (raidDmg + " DMG") : (p1Wins + "  -  " + p2Wins), 344, 96, 22, md === "raid" ? "#ff7c98" : "#ffffff");
+  artText((zh ? "最高连击 " : "MAX COMBO ") + matchMaxCombo + "  ·  " + (zh ? "伤害 " : "DMG ") + matchDmgDealt, 344, 164, 8, "#8be9ff", "center", 220);
   drawPortrait(lF.c, 279, 111, 42, "#56617e", true, false, false);
   artText((zh ? lF.c.zh : lF.c.name), 329, 128, 10, "#dce4f5", "left", 126);
   artText(zh ? "被击败" : "DEFEATED", 329, 143, 8, "#9ca9c9", "left", 126);
@@ -2200,6 +2388,22 @@ function drawHUD() {
   ctx.fillText(rdy2 ? T.overclock : ("SUPER " + Math.floor(f2.meter) + "%"), W - 16, H - 21);
 
   
+  // Persistent Arcade Combo Counter HUD & Boss Raid Damage Counter
+  if (p1ComboDisp.tick > 0 && p1ComboDisp.n >= 2) {
+    const scale = p1ComboDisp.tick > 65 ? 1.18 : 1;
+    ctx.save(); ctx.translate(20, 74); ctx.scale(scale, scale);
+    artText(p1ComboDisp.n + (lang === "zh" ? " 连击!" : " HITS!"), 0, 0, 14, p1ComboDisp.n >= 5 ? "#ff7a1a" : "#ffd000", "left", 140);
+    artText("+" + p1ComboDisp.dmg + " DMG", 0, 11, 8, "#8be9ff", "left", 140);
+    ctx.restore();
+  }
+  if (p2ComboDisp.tick > 0 && p2ComboDisp.n >= 2) {
+    artText(p2ComboDisp.n + (lang === "zh" ? " 连击!" : " HITS!"), W - 20, 74, 13, "#ff8c2b", "right", 140);
+  }
+  if (mode === "raid") {
+    px(W / 2 - 58, 39, 116, 15, "rgba(224,72,104,0.88)");
+    artText("🐉 " + raidDmg + " DMG", W / 2, 50, 9.5, "#ffffff", "center", 112);
+  }
+
   uiHits.length = 0;
   if ((phase === "intro" && phaseTick > 24) || phase === "ko") {
     const winner = roundWinner === 1 ? f1 : roundWinner === 2 ? f2 : null;
@@ -2270,6 +2474,17 @@ function render() {
   drawFighterSprite(f2.x, f2.y, f2.facing, f2.c, f2.state, f2.stTick, 1, f2.moves);
   drawProjectiles();
   for (const q of parts) px(q.x, q.y, q.sz, q.sz, q.col);
+  for (const rg of rings) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, rg.life / rg.maxLife);
+    ctx.strokeStyle = rg.col;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  if (koFlash > 4) {
+    px(0, 0, W, H, "rgba(255,255,255,0.32)");
+  }
   ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
   for (const fl of floats) { ctx.fillStyle = "#070913"; ctx.fillText(fl.text, fl.x + 1, fl.y + 1); ctx.fillStyle = fl.col; ctx.fillText(fl.text, fl.x, fl.y); }
   ctx.restore();
@@ -2319,14 +2534,57 @@ cv.addEventListener("pointerdown", (e) => {
   }
 });
 
-document.querySelectorAll(".pbtn").forEach((el) => {
-  const k = el.getAttribute("data-k");
-  const set = (v) => { if (v) ensureAudio(); pad[k] = v; el.classList.toggle("down", v); };
-  el.addEventListener("pointerdown", (e) => { e.preventDefault(); set(true); });
-  el.addEventListener("pointerup", () => set(false));
-  el.addEventListener("pointerleave", () => set(false));
-  el.addEventListener("pointercancel", () => set(false));
+// Global first-interaction audio unlock (required for mobile WebViews)
+const unlockAudioOnce = () => { try { ensureAudio(); } catch {} };
+window.addEventListener("pointerdown", unlockAudioOnce, { passive: true, once: true });
+window.addEventListener("touchstart", unlockAudioOnce, { passive: true, once: true });
+
+// True multi-touch controller: independent pointer-ID tracking + D-pad thumb slide
+const activePointers = new Map();
+const padButtons = Array.from(document.querySelectorAll(".pbtn"));
+function syncPadFromPointers() {
+  const counts = { left: 0, right: 0, up: 0, down: 0, light: 0, heavy: 0, special: 0, super: 0 };
+  for (const k of activePointers.values()) if (k in counts) counts[k]++;
+  for (const k of Object.keys(counts)) pad[k] = counts[k] > 0;
+  for (const el of padButtons) {
+    const k = el.getAttribute("data-k");
+    el.classList.toggle("down", !!pad[k]);
+  }
+}
+const padEl = document.getElementById("pad");
+padEl.addEventListener("pointerdown", (e) => {
+  const btn = e.target instanceof Element ? e.target.closest(".pbtn") : null;
+  if (!btn) return;
+  e.preventDefault();
+  ensureAudio();
+  haptic(6);
+  const k = btn.getAttribute("data-k");
+  if (k) {
+    activePointers.set(e.pointerId, k);
+    try { btn.setPointerCapture(e.pointerId); } catch {}
+    syncPadFromPointers();
+  }
 });
+padEl.addEventListener("pointermove", (e) => {
+  if (!activePointers.has(e.pointerId)) return;
+  const cur = activePointers.get(e.pointerId);
+  // Allow smooth thumb sliding across D-pad directions without lifting
+  if (cur === "left" || cur === "right" || cur === "up" || cur === "down") {
+    const hit = document.elementFromPoint(e.clientX, e.clientY);
+    const btn = hit instanceof Element ? hit.closest(".pbtn") : null;
+    const nk = btn ? btn.getAttribute("data-k") : null;
+    if (nk === "left" || nk === "right" || nk === "up" || nk === "down") {
+      if (nk !== cur) { activePointers.set(e.pointerId, nk); syncPadFromPointers(); }
+    }
+  }
+});
+const releasePointer = (e) => {
+  if (activePointers.delete(e.pointerId)) syncPadFromPointers();
+};
+window.addEventListener("pointerup", releasePointer);
+window.addEventListener("pointercancel", releasePointer);
+window.addEventListener("blur", () => { activePointers.clear(); syncPadFromPointers(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { activePointers.clear(); syncPadFromPointers(); } });
 
 function refreshUI() {
   const T = I18N[lang];
@@ -2337,7 +2595,9 @@ function refreshUI() {
   document.getElementById("uiSub").textContent = T.sub;
   document.getElementById("bArcade").textContent = T.arcade;
   document.getElementById("bVs").textContent = T.vs;
+  document.getElementById("bRaid").textContent = T.raid;
   document.getElementById("b2p").textContent = T.p2;
+  document.getElementById("bProg").textContent = "🏅 LV." + progLevel(PROG.xp);
   document.getElementById("bMenu").textContent = T.sel;
   document.getElementById("bSfx").textContent = sfxOn ? T.sfxOn : T.sfxOff;
   document.getElementById("bLang").textContent = T.langBtn;
@@ -2348,12 +2608,54 @@ function refreshUI() {
   document.getElementById("uiLegend").innerHTML = "<span>" + T.legend1 + "</span><span>" + T.legend2 + "</span>";
   document.getElementById("bArcade").classList.toggle("active", mode === "arcade");
   document.getElementById("bVs").classList.toggle("active", mode === "vs");
+  document.getElementById("bRaid").classList.toggle("active", mode === "raid");
   document.getElementById("b2p").classList.toggle("active", mode === "2p");
+  renderProgDrawer();
+}
+
+function renderProgDrawer() {
+  const dr = document.getElementById("progDrawer");
+  if (!dr) return;
+  const zh = lang === "zh";
+  const lv = progLevel(PROG.xp);
+  const curBase = (lv - 1) * (lv - 1) * 40, nextBase = lv * lv * 40;
+  const pct = Math.min(100, Math.round(((PROG.xp - curBase) / Math.max(1, nextBase - curBase)) * 100));
+  const today = utc8Today();
+  if (PROG.missions.day !== today) PROG.missions = { day: today, win1: 0, combo4: 0, play2: 0, plays: 0 };
+  const ms = PROG.missions;
+  const mRows = [
+    (ms.win1 ? "✅ " : "⬜ ") + (zh ? "赢得 1 场战斗" : "Win 1 fight"),
+    (ms.combo4 ? "✅ " : "⬜ ") + (zh ? "打出 4+ 连击 或 150+ Boss伤害" : "4+ hit combo or 150+ Raid DMG"),
+    (ms.play2 ? "✅ " : "⬜ ") + (zh ? "完成 2 场对局 (" + Math.min(2, ms.plays || 0) + "/2)" : "Play 2 matches (" + Math.min(2, ms.plays || 0) + "/2)"),
+  ].join("<br>");
+  const achs = ACH_DEFS.map((a) => '<span class="ach-pill' + (PROG.ach.includes(a.id) ? ' on' : '') + '">' + (PROG.ach.includes(a.id) ? '🏆 ' : '🔒 ') + (zh ? a.zh : a.en) + '</span>').join("");
+  dr.innerHTML =
+    '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">' +
+      '<b>🏅 LV.' + lv + ' · ' + progTitle(lv, zh) + '</b>' +
+      '<span style="color:#9aa6c4">' + PROG.xp + ' XP · 🔥 ' + (zh ? '每日连登 ' : 'Streak ') + PROG.dailyStreak + (zh ? '天' : 'd') + ' · ' + PROG.wins + 'W/' + PROG.losses + 'L</span>' +
+    '</div>' +
+    '<div class="xp-bar"><div class="xp-fill" style="width:' + pct + '%"></div></div>' +
+    '<div class="prog-grid">' +
+      '<div class="prog-card"><h4>' + (zh ? '今日任务 (+60 XP)' : 'Daily Missions (+60 XP)') + '</h4>' + mRows + '</div>' +
+      '<div class="prog-card"><h4>' + (zh ? '成就徽章 (' + PROG.ach.length + '/' + ACH_DEFS.length + ')' : 'Achievements (' + PROG.ach.length + '/' + ACH_DEFS.length + ')') + '</h4><div class="badge-list">' + achs + '</div></div>' +
+    '</div>';
 }
 
 document.getElementById("bArcade").onclick = () => { mode = "arcade"; pickSlot = 1; screen = "select"; refreshUI(); };
 document.getElementById("bVs").onclick = () => { mode = "vs"; screen = "select"; refreshUI(); };
+document.getElementById("bRaid").onclick = () => {
+  mode = "raid";
+  const wk = utc8Week();
+  let h = 0x811c9dc5; const s = "blade:raid:" + wk;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  p2Pick = (h >>> 0) % ROSTER.length;
+  pickSlot = 1; screen = "select"; refreshUI();
+};
 document.getElementById("b2p").onclick = () => { mode = "2p"; screen = "select"; refreshUI(); };
+document.getElementById("bProg").onclick = () => {
+  const dr = document.getElementById("progDrawer");
+  if (dr) { dr.classList.toggle("open"); renderProgDrawer(); }
+};
 document.getElementById("bMenu").onclick = () => { screen = "select"; };
 document.getElementById("bHead").onclick = () => { photoHeads = !photoHeads; refreshUI(); };
 document.getElementById("bSfx").onclick = () => { sfxOn = !sfxOn; refreshUI(); };
@@ -2370,113 +2672,401 @@ cv.addEventListener("pointerdown", focusGame);
 document.querySelectorAll(".pbtn").forEach((el) => el.addEventListener("pointerdown", focusGame));
 focusGame();
 
-// ===== TapeTape lobby bridge (BLADE CIRCUIT Service Account) =====
-// Reads ?c=CODE&f=fighter&s=seed&vs=name (friend challenge) or ?d=YYYY-MM-DD&f=..&s=.. (daily fight).
-// Both players of a challenge face the same CPU opponent with the same seed; after the match the
-// game shows a result code to send back to the bot in TapeTape. Without params nothing changes.
-// Opponent + seed are derived from the code / day with the same hash as the bot (lib/shared.js),
-// so editing f= or s= in the link cannot change the fight.
+// ===== TapeTape lobby bridge + Viral Share Card & Progression (BLADE CIRCUIT v2) =====
+// Supports:
+//   ?c=CODE&f=..&s=..&vs=..  (TapeTape friend challenge)
+//   ?d=YYYY-MM-DD&f=..&s=..  (TapeTape daily fight)
+//   ?r=YYYYWww&f=..&s=..     (TapeTape weekly community Boss Raid)
+//   ?bs=SCORE&f=..&s=..&by=..&mc=..&t=.. ("Beat My Score" viral share link)
 (function tapeLobbyBridge() {
-  const LOBBY = { active: false, kind: "", key: "", code: "", opp: -1, seed: 0, vs: "", day: "", reported: "" };
+  const LOBBY = { active: false, kind: "", key: "", code: "", opp: -1, seed: 0, vs: "", day: "", week: "", target: null, reported: "" };
   window.BLADE_LOBBY = LOBBY;
   const fnv = (str) => { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; };
   const B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
   const checksum = (body) => { const h = fnv("blade-result:" + body); return B32[h % 32] + B32[(h >>> 5) % 32] + B32[(h >>> 10) % 32]; };
-  let q;
-  try { q = new URLSearchParams(location.search || ""); } catch { return; }
-  const cRaw = (q.get("c") || "").toUpperCase().replace(/^BC-?/, "");
-  const dRaw = q.get("d") || "";
-  if (/^[A-Z2-9]{4}$/.test(cRaw)) { LOBBY.active = true; LOBBY.kind = "challenge"; LOBBY.code = cRaw; LOBBY.key = cRaw; }
-  else if (/^\d{4}-\d{2}-\d{2}$/.test(dRaw)) { LOBBY.active = true; LOBBY.kind = "daily"; LOBBY.day = dRaw; LOBBY.key = "D" + dRaw.replace(/-/g, ""); }
-  if (!LOBBY.active) return;
-  LOBBY.opp = fnv("blade:opp:" + LOBBY.key) % ROSTER.length;
-  LOBBY.seed = fnv("blade:seed:" + LOBBY.key) % 1000000;
-  LOBBY.vs = String(q.get("vs") || "").replace(/[\r\n\t<>]/g, " ").trim().slice(0, 18);
-
   const baseRandom = Math.random;
   const mulberry32 = (a) => function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const zh = () => lang === "zh";
   const fname = (i) => (zh() ? ROSTER[i].zh : ROSTER[i].name);
 
-  // Force the VS AI mode with the assigned opponent.
-  const lockSetup = () => { mode = "vs"; p2Pick = LOBBY.opp; };
-  lockSetup(); pickSlot = 1; screen = "select"; lang = "zh"; // Chinese first for lobby links
+  let q = new URLSearchParams("");
+  try { q = new URLSearchParams(location.search || ""); } catch {}
+  const cRaw = (q.get("c") || "").toUpperCase().replace(/^BC-?/, "");
+  const dRaw = q.get("d") || "";
+  const rRaw = (q.get("r") || "").toUpperCase();
+  const bsRaw = q.get("bs") || "";
 
+  if (/^[A-Z2-9]{4}$/.test(cRaw)) {
+    LOBBY.active = true; LOBBY.kind = "challenge"; LOBBY.code = cRaw; LOBBY.key = cRaw;
+    LOBBY.opp = fnv("blade:opp:" + LOBBY.key) % ROSTER.length;
+    LOBBY.seed = fnv("blade:seed:" + LOBBY.key) % 1000000;
+  } else if (/^\d{4}-\d{2}-\d{2}$/.test(dRaw)) {
+    LOBBY.active = true; LOBBY.kind = "daily"; LOBBY.day = dRaw; LOBBY.key = "D" + dRaw.replace(/-/g, "");
+    LOBBY.opp = fnv("blade:opp:" + LOBBY.key) % ROSTER.length;
+    LOBBY.seed = fnv("blade:seed:" + LOBBY.key) % 1000000;
+  } else if (/^\d{4}W\d{2}$/.test(rRaw)) {
+    LOBBY.active = true; LOBBY.kind = "raid"; LOBBY.week = rRaw; LOBBY.key = "R" + rRaw;
+    LOBBY.opp = fnv("blade:raid:" + rRaw) % ROSTER.length;
+    LOBBY.seed = fnv("blade:rseed:" + rRaw) % 1000000;
+  } else if (/^\d{1,5}$/.test(bsRaw)) {
+    const fId = (q.get("f") || "").toLowerCase();
+    const fIdx = Math.max(0, ROSTER.findIndex((x) => x.id === fId));
+    const seed = Math.abs(parseInt(q.get("s") || "1337", 10) || 1337) % 1000000;
+    LOBBY.active = true; LOBBY.kind = "beat"; LOBBY.opp = fIdx; LOBBY.seed = seed;
+    LOBBY.target = {
+      score: parseInt(bsRaw, 10),
+      by: (q.get("by") || "steel").toLowerCase(),
+      mc: parseInt(q.get("mc") || "0", 10) || 0,
+      t: parseInt(q.get("t") || "0", 10) || 0,
+    };
+  }
+  LOBBY.vs = String(q.get("vs") || "").replace(/[\r\n\t<>]/g, " ").trim().slice(0, 18);
+
+  if (LOBBY.active) {
+    if (LOBBY.kind === "raid") { mode = "raid"; p2Pick = LOBBY.opp; lang = "zh"; }
+    else if (LOBBY.kind === "beat") { mode = "vs"; p2Pick = LOBBY.opp; }
+    else { mode = "vs"; p2Pick = LOBBY.opp; lang = "zh"; }
+    pickSlot = 1; screen = "select";
+  }
+
+  // Banner for TapeTape Challenge / Daily / Raid / Beat My Score
   const css = document.createElement("style");
-  css.textContent = ".tl-box{padding:9px 12px;border-radius:10px;font-size:12px;line-height:1.55;border:1px solid #303a5c;background:#111524;color:#e8ecf8}" +
+  css.textContent = ".tl-box{padding:8px 11px;border-radius:10px;font-size:12px;line-height:1.5;border:1px solid #303a5c;background:#111524;color:#e8ecf8}" +
     ".tl-box b{color:#ffd000}.tl-banner{border-color:#ff7a1a;background:linear-gradient(90deg,#1b1530,#111524)}" +
-    ".tl-result{border-color:#29d4ff}.tl-code{display:inline-block;font-size:16px;font-weight:800;letter-spacing:.06em;color:#ffd000;background:#070913;border:1px dashed #ffd000;border-radius:7px;padding:5px 10px;margin:4px 6px 4px 0;user-select:all;-webkit-user-select:all}" +
-    ".tl-btn{background:#29d4ff;color:#090b12;border:0;border-radius:7px;padding:6px 12px;font:800 12px/1.2 inherit;cursor:pointer;margin:4px 0}" +
-    ".tl-muted{color:#9aa6c4}.tl-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}";
+    ".tl-code{display:inline-block;font-size:15px;font-weight:800;letter-spacing:.05em;color:#ffd000;background:#070913;border:1px dashed #ffd000;border-radius:7px;padding:4px 9px;user-select:all;-webkit-user-select:all}" +
+    ".tl-muted{color:#9aa6c4}";
   document.head.appendChild(css);
-  const wrap = document.querySelector(".wrap");
-  const stage = document.querySelector(".stage-box");
-  const banner = document.createElement("div");
-  banner.className = "tl-box tl-banner"; banner.id = "tlBanner";
-  wrap.insertBefore(banner, stage);
-  const result = document.createElement("div");
-  result.className = "tl-box tl-result"; result.id = "tlResult"; result.style.display = "none";
-  stage.parentNode.insertBefore(result, stage.nextSibling);
+
+  let banner = null;
+  if (LOBBY.active && LOBBY.kind !== "beat") {
+    const wrap = document.querySelector(".wrap");
+    const stage = document.querySelector(".stage-box");
+    banner = document.createElement("div");
+    banner.className = "tl-box tl-banner"; banner.id = "tlBanner";
+    wrap.insertBefore(banner, stage);
+  }
 
   const drawBanner = () => {
+    if (LOBBY.kind === "beat" && LOBBY.target) {
+      const tb = document.getElementById("targetBanner");
+      if (tb) {
+        tb.classList.add("open");
+        const byF = ROSTER.find((x) => x.id === LOBBY.target.by);
+        const byName = byF ? (zh() ? byF.zh : byF.name) : LOBBY.target.by;
+        const oppName = fname(LOBBY.opp);
+        const h = zh()
+          ? "🎯 <b>挑战目标！</b>好友用 <b>" + byName + "</b> 对战 <b>" + oppName + "</b> 打出 <b>" + LOBBY.target.score + " 分</b>（最高 " + LOBBY.target.mc + " 连击）— 你能打破纪录吗？"
+          : "🎯 <b>BEAT THIS SCORE!</b> A friend scored <b>" + LOBBY.target.score + " pts</b> (" + LOBBY.target.mc + " max combo) with <b>" + byName + "</b> vs <b>" + oppName + "</b> — can you beat it?";
+        if (tb.innerHTML !== h) tb.innerHTML = h;
+      }
+      return;
+    }
+    if (!banner) return;
     const oppName = fname(LOBBY.opp);
     let title, body;
     if (LOBBY.kind === "challenge") {
       title = zh() ? "⚔ TapeTape 好友挑战 BC-" + LOBBY.code : "⚔ TapeTape friend challenge BC-" + LOBBY.code;
       if (LOBBY.vs) title += zh() ? " · 对手：" + LOBBY.vs : " · vs " + LOBBY.vs;
       body = zh()
-        ? "你们都对战电脑 <b>" + oppName + "</b>（同一随机种子）。选好你的角色，点 FIGHT!。打完后把下方结果码发给 BLADE CIRCUIT 服务号。"
-        : "You both fight the CPU <b>" + oppName + "</b> (same seed). Pick your fighter, press FIGHT!. After the match, send the result code below to the BLADE CIRCUIT Service Account.";
+        ? "你们都对战电脑 <b>" + oppName + "</b>（同一随机种子）。选好角色点 FIGHT!，打完把下方结果码发给服务号。"
+        : "You both fight CPU <b>" + oppName + "</b> (same seed). Pick your fighter, press FIGHT!, then send the result code to the bot.";
+    } else if (LOBBY.kind === "raid") {
+      title = zh() ? "🐉 TapeTape 全服世界Boss · " + LOBBY.week : "🐉 TapeTape Boss Raid · " + LOBBY.week;
+      body = zh()
+        ? "本周Boss：<b>超频·" + oppName + "</b>（60秒全力输出）。打完把团本伤害码发给服务号，一起推倒全服血条！"
+        : "Weekly Boss: <b>OVERCLOCKED " + oppName + "</b> (60s max damage). Send your raid code back to the bot to chip down the shared HP bar!";
     } else {
       title = zh() ? "📅 TapeTape 每日挑战 " + LOBBY.day : "📅 TapeTape daily fight " + LOBBY.day;
       body = zh()
-        ? "今天所有人都对战电脑 <b>" + oppName + "</b>。选好你的角色，点 FIGHT!。打完后把下方结果码发给 BLADE CIRCUIT 服务号。"
-        : "Everyone fights the CPU <b>" + oppName + "</b> today. Pick your fighter, press FIGHT!. After the match, send the result code below to the BLADE CIRCUIT Service Account.";
+        ? "今天所有人都对战电脑 <b>" + oppName + "</b>。选好角色点 FIGHT!，打完把结果码发给服务号。"
+        : "Everyone fights CPU <b>" + oppName + "</b> today. Pick your fighter, press FIGHT!, then send the result code to the bot.";
     }
-    const practice = mode !== "vs" ? (zh() ? " <span class=\"tl-muted\">（当前是练习模式，不生成结果码；点 VS AI 回到挑战）</span>" : " <span class=\"tl-muted\">(practice mode: no result code; tap VS AI to return to the challenge)</span>") : "";
-    const html = "<b>" + title.replace(/</g, "") + "</b>" + practice + "<br>" + body;
+    const html = "<b>" + title.replace(/</g, "") + "</b><br>" + body;
     if (banner.innerHTML !== html) banner.innerHTML = html;
   };
 
-  const resultCode = () => {
-    const win = matchWinner === 1;
-    const my = Math.min(2, p1Wins), op = Math.min(2, p2Wins);
-    const fid = ROSTER[p1Pick].id.toUpperCase();
-    const body = LOBBY.key + "-" + (win ? "W" : "L") + my + op + "-" + fid;
-    return "BC-" + body + "-" + checksum(body);
-  };
+  function copyText(txt, okMsg) {
+    const done = () => showToast(okMsg || (zh() ? "已复制 ✓" : "Copied ✓"));
+    const fb = () => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); done();
+      } catch { showToast(zh() ? "请长按复制" : "Long-press to copy"); }
+    };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fb); else fb(); } catch { fb(); }
+  }
 
-  let shownFor = "";
-  const drawResult = () => {
-    const eligible = mode === "vs" && screen === "over" && p2Pick === LOBBY.opp;
-    if (!eligible) { if (result.style.display !== "none") result.style.display = "none"; return; }
-    const code = resultCode();
-    const tag = code + "|" + lang;
-    if (shownFor !== tag) {
-      shownFor = tag;
-      const win = matchWinner === 1;
-      const head = zh()
-        ? (win ? "🏆 你赢了！" : "💪 这次输了，再试一次也能提交结果。") + " 比分 " + p1Wins + "-" + p2Wins
-        : (win ? "🏆 You won!" : "💪 You lost this time. You can still report the result.") + " Score " + p1Wins + "-" + p2Wins;
-      result.innerHTML = "<b>" + head + "</b><div class=\"tl-row\"><span>" + (zh() ? "结果码：" : "Result code: ") + "</span><span class=\"tl-code\" id=\"tlCode\"></span><button class=\"tl-btn\" id=\"tlCopy\"></button></div>" +
-        "<div class=\"tl-muted\">" + (zh() ? "复制结果码，回到 TapeTape 私聊，发给 BLADE CIRCUIT 服务号。" : "Copy the result code, go back to your private chat in TapeTape, and send it to the BLADE CIRCUIT Service Account.") + "</div>";
-      result.querySelector("#tlCode").textContent = code;
-      const btn = result.querySelector("#tlCopy");
-      btn.textContent = zh() ? "复制结果码" : "Copy result code";
-      btn.onclick = () => {
-        const done = () => { btn.textContent = zh() ? "已复制 ✓" : "Copied ✓"; };
-        const fallback = () => { try { const ta = document.createElement("textarea"); ta.value = code; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); done(); } catch { btn.textContent = zh() ? "请长按结果码复制" : "Long-press the code to copy"; } };
-        try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, fallback); else fallback(); } catch { fallback(); }
-      };
-      LOBBY.reported = code;
+  function currentResultCode() {
+    if (mode === "raid") {
+      const wk = (LOBBY.active && LOBBY.kind === "raid") ? LOBBY.week : utc8Week();
+      const d = Math.max(1, Math.min(999, Math.round(raidDmg || 1)));
+      const fid = ROSTER[p1Pick].id.toUpperCase();
+      const body = "R" + wk + "-D" + d + "-" + fid;
+      return "BC-" + body + "-" + checksum(body);
     }
-    if (result.style.display === "none") result.style.display = "";
+    if (LOBBY.active && (LOBBY.kind === "challenge" || LOBBY.kind === "daily") && mode === "vs" && p2Pick === LOBBY.opp) {
+      const win = matchWinner === 1;
+      const my = Math.min(2, p1Wins), op = Math.min(2, p2Wins);
+      const fid = ROSTER[p1Pick].id.toUpperCase();
+      const body = LOBBY.key + "-" + (win ? "W" : "L") + my + op + "-" + fid;
+      return "BC-" + body + "-" + checksum(body);
+    }
+    return "";
+  }
+
+  function computeMatchScore() {
+    if (mode === "raid") return raidDmg;
+    return (matchWinner === 1 ? 500 : 100) + matchDmgDealt + matchMaxCombo * 25 + timer * 3 + (matchPerfect ? 200 : 0);
+  }
+
+  function buildBeatLink(scoreVal) {
+    const base = (location.origin && location.origin !== "null" ? location.origin + location.pathname : "https://0xweb3ti.github.io/blade-circuit/blade/");
+    const seed = LOBBY.active ? LOBBY.seed : ((Date.now() % 900000) + 1000);
+    return base + "?bs=" + scoreVal + "&f=" + ROSTER[p2Pick].id + "&s=" + seed + "&by=" + ROSTER[p1Pick].id + "&mc=" + matchMaxCombo + "&t=" + timer;
+  }
+
+  // Generate crisp 900x520 Canvas Share Card PNG
+  function generateShareCard(meta) {
+    const sc = document.createElement("canvas");
+    sc.width = 900; sc.height = 520;
+    const g = sc.getContext("2d");
+    const c = ROSTER[p1Pick], opp = ROSTER[p2Pick];
+    const isZh = zh();
+
+    // Background gradient + cyber grid
+    const bg = g.createLinearGradient(0, 0, 900, 520);
+    bg.addColorStop(0, "#0b1024"); bg.addColorStop(0.55, "#15112c"); bg.addColorStop(1, "#090d1a");
+    g.fillStyle = bg; g.fillRect(0, 0, 900, 520);
+    g.strokeStyle = "rgba(41,212,255,0.08)"; g.lineWidth = 1;
+    for (let x = 0; x < 900; x += 36) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 520); g.stroke(); }
+    for (let y = 0; y < 520; y += 36) { g.beginPath(); g.moveTo(0, y); g.lineTo(900, y); g.stroke(); }
+
+    // Neon top & bottom border accents
+    const barG = g.createLinearGradient(0, 0, 900, 0);
+    barG.addColorStop(0, "#29d4ff"); barG.addColorStop(0.5, "#ff7a1a"); barG.addColorStop(1, "#ffd000");
+    g.fillStyle = barG; g.fillRect(0, 0, 900, 6); g.fillRect(0, 514, 900, 6);
+
+    // Header Branding
+    g.fillStyle = "#ffffff"; g.font = "900 26px ui-monospace,monospace"; g.textAlign = "left";
+    g.fillText("BLADE CIRCUIT · 像素格斗", 34, 48);
+    g.fillStyle = meta.badgeCol; g.font = "800 18px ui-monospace,monospace"; g.textAlign = "right";
+    g.fillText(meta.modeTag, 866, 46);
+
+    // Fighter Portrait (using main canvas synchronous portrait rendered onto temp canvas)
+    const pc = document.createElement("canvas");
+    pc.width = 160; pc.height = 160;
+    const prevCtx = ctx;
+    // Render crisp portrait via decodeSprite / getPhoto
+    const pCanvas = getPhoto(c);
+    g.save();
+    g.fillStyle = "#0e152c"; g.fillRect(34, 74, 210, 210);
+    g.strokeStyle = meta.won ? "#ffd000" : "#29d4ff"; g.lineWidth = 4; g.strokeRect(34, 74, 210, 210);
+    g.imageSmoothingEnabled = false;
+    if (pCanvas) g.drawImage(pCanvas, 42, 82, 194, 194);
+    g.restore();
+
+    // Fighter Name, Mastery & Level
+    const stars = "★".repeat(masteryStars(c.id));
+    g.fillStyle = "#ffffff"; g.font = "900 26px ui-monospace,monospace"; g.textAlign = "left";
+    g.fillText((isZh ? c.zh : c.name) + (stars ? " " + stars : ""), 34, 320);
+    const lv = progLevel(PROG.xp);
+    g.fillStyle = "#8be9ff"; g.font = "700 16px ui-monospace,monospace";
+    g.fillText("LV." + lv + " · " + progTitle(lv, isZh), 34, 346);
+    g.fillStyle = "#9aa6c4"; g.font = "600 15px ui-monospace,monospace";
+    g.fillText("VS " + (isZh ? opp.zh : opp.name), 34, 372);
+
+    // Right side Hero Result
+    g.fillStyle = meta.won ? "#ffd000" : "#ff8c9e";
+    g.font = "900 54px ui-monospace,monospace"; g.textAlign = "left";
+    g.fillText(meta.heroText, 278, 134);
+    g.fillStyle = "#e8ecf8"; g.font = "800 24px ui-monospace,monospace";
+    g.fillText(meta.subHero, 278, 172);
+
+    // 4 Stat Pills
+    const stats = [
+      [isZh ? "最高连击" : "MAX COMBO", matchMaxCombo + " HITS"],
+      [isZh ? "总伤害" : "DAMAGE", matchDmgDealt + " DMG"],
+      [isZh ? "战绩积分" : "SCORE", String(meta.scoreVal)],
+      [isZh ? "获得经验" : "XP EARNED", "+" + meta.xpGain + " XP"],
+    ];
+    stats.forEach((st, i) => {
+      const sx = 278 + (i % 2) * 296, sy = 198 + Math.floor(i / 2) * 76;
+      g.fillStyle = "rgba(15,22,44,0.92)"; g.fillRect(sx, sy, 280, 62);
+      g.strokeStyle = "#2d3d68"; g.lineWidth = 1.5; g.strokeRect(sx, sy, 280, 62);
+      g.fillStyle = "#8e9ab8"; g.font = "700 13px ui-monospace,monospace"; g.fillText(st[0], sx + 14, sy + 22);
+      g.fillStyle = "#ffffff"; g.font = "900 22px ui-monospace,monospace"; g.fillText(st[1], sx + 14, sy + 49);
+    });
+
+    // Code Box (if challenge/daily/raid)
+    if (meta.code) {
+      g.fillStyle = "#080c18"; g.fillRect(278, 360, 576, 52);
+      g.strokeStyle = "#ffd000"; g.lineWidth = 2; g.strokeRect(278, 360, 576, 52);
+      g.fillStyle = "#9aa6c4"; g.font = "700 13px ui-monospace,monospace";
+      g.fillText(isZh ? "TapeTape 结果码" : "TAPETAPE CODE", 294, 381);
+      g.fillStyle = "#ffd000"; g.font = "900 20px ui-monospace,monospace";
+      g.fillText(meta.code, 294, 404);
+    }
+
+    // Footer CTA & URL
+    g.fillStyle = "rgba(255,122,26,0.16)"; g.fillRect(34, 434, 832, 58);
+    g.strokeStyle = "#ff7a1a"; g.lineWidth = 1.5; g.strokeRect(34, 434, 832, 58);
+    g.fillStyle = "#ffd000"; g.font = "800 19px ui-monospace,monospace"; g.textAlign = "left";
+    g.fillText(isZh ? "敢来挑战我的战绩吗？扫码或在 TapeTape 开战！" : "CAN YOU BEAT MY SCORE? PLAY IN TAPETAPE!", 52, 460);
+    g.fillStyle = "#8be9ff"; g.font = "700 15px ui-monospace,monospace";
+    g.fillText("0xweb3ti.github.io/blade-circuit/blade/", 52, 483);
+    void prevCtx;
+    return sc;
+  }
+
+  function settleProgressionAndShowViral() {
+    if (overHandled) return;
+    overHandled = true;
+    const isZh = zh();
+    const won = matchWinner === 1;
+    const today = utc8Today();
+    const yest = new Date(Date.now() + 8 * 3600 * 1000 - 86400000).toISOString().slice(0, 10);
+
+    // Daily play streak
+    if (PROG.lastDay !== today) {
+      PROG.dailyStreak = PROG.lastDay === yest ? (PROG.dailyStreak || 0) + 1 : 1;
+      PROG.bestDailyStreak = Math.max(PROG.bestDailyStreak || 0, PROG.dailyStreak);
+      PROG.lastDay = today;
+    }
+
+    // XP & stats
+    let xpGain = won ? 50 : 20;
+    xpGain += Math.min(40, matchMaxCombo * 5);
+    if (mode === "raid") xpGain += Math.min(60, Math.floor(raidDmg / 10));
+    if (matchPerfect) xpGain += 30;
+
+    if (won) {
+      PROG.wins++;
+      PROG.winStreak = (PROG.winStreak || 0) + 1;
+      PROG.bestWinStreak = Math.max(PROG.bestWinStreak || 0, PROG.winStreak);
+      const fid = ROSTER[p1Pick].id;
+      PROG.mastery[fid] = (PROG.mastery[fid] || 0) + 1;
+    } else {
+      PROG.losses++;
+      PROG.winStreak = 0;
+    }
+    if (matchMaxCombo > PROG.bestCombo) PROG.bestCombo = matchMaxCombo;
+    if (mode === "raid" && raidDmg > PROG.raidBest) PROG.raidBest = raidDmg;
+
+    // Daily Missions
+    if (PROG.missions.day !== today) PROG.missions = { day: today, win1: 0, combo4: 0, play2: 0, plays: 0 };
+    PROG.missions.plays = (PROG.missions.plays || 0) + 1;
+    let mBonus = 0;
+    if (won && !PROG.missions.win1) { PROG.missions.win1 = 1; mBonus += 20; }
+    if ((matchMaxCombo >= 4 || raidDmg >= 150) && !PROG.missions.combo4) { PROG.missions.combo4 = 1; mBonus += 20; }
+    if (PROG.missions.plays >= 2 && !PROG.missions.play2) { PROG.missions.play2 = 1; mBonus += 20; }
+    xpGain += mBonus;
+    PROG.xp += xpGain;
+
+    // Achievements
+    const unlock = (id) => { if (!PROG.ach.includes(id)) PROG.ach.push(id); };
+    if (won) unlock("first_win");
+    if (matchPerfect) unlock("perfect");
+    if (matchMaxCombo >= 5) unlock("combo5");
+    if (mode === "arcade" && won && ladderIdx >= ladder.length - 1) unlock("arcade_champ");
+    if (mode === "raid" && raidDmg > 0) unlock("raider");
+    if (LOBBY.active) unlock("challenger");
+    if (Object.keys(PROG.mastery).length >= 5) unlock("explorer5");
+    if (PROG.bestWinStreak >= 3) unlock("streak3");
+    saveProg();
+    refreshUI();
+
+    const scoreVal = computeMatchScore();
+    const code = currentResultCode();
+    const beatWin = LOBBY.kind === "beat" && LOBBY.target && scoreVal > LOBBY.target.score;
+    const modeTag = mode === "raid" ? (isZh ? "🐉 世界BOSS 讨伐" : "🐉 BOSS RAID")
+      : LOBBY.kind === "challenge" ? (isZh ? "⚔ 好友挑战" : "⚔ FRIEND CHALLENGE")
+      : LOBBY.kind === "daily" ? (isZh ? "📅 每日挑战" : "📅 DAILY FIGHT")
+      : mode === "arcade" ? (isZh ? "🕹 闯关模式" : "🕹 ARCADE")
+      : (isZh ? "⚡ 对战模式" : "⚡ VS AI");
+    const heroText = mode === "raid" ? (raidDmg + " DMG")
+      : beatWin ? (isZh ? "🏆 破纪录!" : "🏆 NEW RECORD!")
+      : won ? (isZh ? "🏆 胜利!" : "🏆 VICTORY!") : (isZh ? "💪 再接再厉" : "💪 DEFEAT");
+    const subHero = mode === "raid"
+      ? (isZh ? "60秒全服Boss输出" : "60s Boss Raid Output")
+      : ((isZh ? "比分 " : "SCORE ") + p1Wins + " - " + p2Wins + (matchPerfect ? " · PERFECT!" : ""));
+
+    const cardCanvas = generateShareCard({
+      won: mode === "raid" ? raidDmg > 0 : won,
+      modeTag,
+      badgeCol: mode === "raid" ? "#ff7c98" : "#ffd000",
+      heroText, subHero, scoreVal, xpGain, code,
+    });
+    const dataUrl = cardCanvas.toDataURL("image/png");
+    const beatUrl = buildBeatLink(scoreVal);
+
+    const vp = document.getElementById("viralPanel");
+    if (!vp) return;
+    vp.innerHTML =
+      '<div class="viral-top"><b>' + heroText + ' · +' + xpGain + ' XP' + (mBonus ? (isZh ? ' (含任务奖励)' : ' (incl. mission)') : '') + '</b>' +
+      (code ? '<span class="tl-code" id="vpCode"></span>' : '') + '</div>' +
+      '<img class="viral-preview" id="vpImg" alt="BLADE CIRCUIT Result Card">' +
+      '<div class="viral-actions">' +
+        '<button class="vbtn primary" id="vpShare">' + (isZh ? '📤 分享战绩卡片' : '📤 Share Card') + '</button>' +
+        '<button class="vbtn" id="vpSave">' + (isZh ? '⬇️ 保存图片' : '⬇️ Save PNG') + '</button>' +
+        '<button class="vbtn cyan" id="vpChallenge">' + (isZh ? '⚔ 复制「挑战我」链接' : '⚔ Challenge Friend Link') + '</button>' +
+        (code ? '<button class="vbtn" id="vpCopyCode">' + (isZh ? '📋 复制结果码发给机器人' : '📋 Copy Bot Code') + '</button>' : '') +
+      '</div>';
+
+    vp.querySelector("#vpImg").src = dataUrl;
+    if (code) {
+      vp.querySelector("#vpCode").textContent = code;
+      vp.querySelector("#vpCopyCode").onclick = () => copyText(code, isZh ? "结果码已复制，快发给 TapeTape 服务号！" : "Code copied! Paste it to the TapeTape bot.");
+    }
+    const bragText = isZh
+      ? "我在 BLADE CIRCUIT · 像素格斗 用 " + ROSTER[p1Pick].zh + " 打出了 " + (mode === "raid" ? raidDmg + " Boss伤害" : scoreVal + " 分（" + matchMaxCombo + "连击）") + "！敢来挑战我吗？ " + beatUrl
+      : "I just scored " + (mode === "raid" ? raidDmg + " Boss Raid DMG" : scoreVal + " pts (" + matchMaxCombo + "-hit combo)") + " with " + ROSTER[p1Pick].name + " in BLADE CIRCUIT! Can you beat it? " + beatUrl;
+
+    const downloadCard = () => {
+      const a = document.createElement("a");
+      a.href = dataUrl; a.download = "blade-circuit-" + ROSTER[p1Pick].id + ".png";
+      document.body.appendChild(a); a.click(); a.remove();
+    };
+    vp.querySelector("#vpSave").onclick = () => { downloadCard(); showToast(isZh ? "战绩卡片已保存 ✓" : "Card saved ✓"); };
+    vp.querySelector("#vpChallenge").onclick = () => copyText(beatUrl, isZh ? "挑战链接已复制，发给好友比拼！" : "Challenge link copied!");
+    vp.querySelector("#vpShare").onclick = async () => {
+      try {
+        if (navigator.share) {
+          const blob = await new Promise((res) => cardCanvas.toBlob(res, "image/png"));
+          if (blob && navigator.canShare) {
+            const file = new File([blob], "blade-circuit-card.png", { type: "image/png" });
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({ title: "BLADE CIRCUIT · 像素格斗", text: bragText, files: [file] });
+              return;
+            }
+          }
+          await navigator.share({ title: "BLADE CIRCUIT · 像素格斗", text: bragText, url: beatUrl });
+          return;
+        }
+      } catch (e) { if (e && e.name === "AbortError") return; }
+      downloadCard();
+      copyText(bragText, isZh ? "已保存卡片并复制炫耀文案 ✓" : "Card saved & brag text copied ✓");
+    };
+    vp.classList.add("open");
+    if (beatWin) showToast(isZh ? "🏆 恭喜打破好友纪录！" : "🏆 You beat your friend's record!");
+  }
+
+  // Expose helper for tests / inspection
+  window.BLADE_TEST = {
+    getState: () => ({ screen, mode, phase, p1Pick, p2Pick, p1Wins, p2Wins, raidDmg, matchMaxCombo, matchDmgDealt, prog: PROG }),
+    forceOver: (winner = 1, rDmg = 320) => {
+      if (!f1) startMatch(true);
+      versusTick = 0; phase = "ko";
+      if (mode === "raid") { raidDmg = rDmg; matchDmgDealt = rDmg; matchMaxCombo = 5; matchWinner = 1; }
+      else { p1Wins = winner === 1 ? 2 : 0; p2Wins = winner === 1 ? 0 : 2; matchWinner = winner; matchMaxCombo = 5; matchDmgDealt = 210; }
+      screen = "over";
+      settleProgressionAndShowViral();
+    },
   };
 
-  // Keep the assigned opponent locked while in challenge mode.
   const baseStartMatch = startMatch;
   startMatch = function (resetScore = true) {
-    if (mode === "vs") {
+    if (LOBBY.active && ((LOBBY.kind === "raid" && mode === "raid") || (LOBBY.kind !== "raid" && mode === "vs"))) {
       p2Pick = LOBBY.opp;
       Math.random = mulberry32(LOBBY.seed + (resetScore ? 0 : roundNum));
     } else Math.random = baseRandom;
@@ -2484,14 +3074,14 @@ focusGame();
   };
   const baseRender = render;
   render = function () {
-    if (mode === "vs" && screen === "select" && p2Pick !== LOBBY.opp) p2Pick = LOBBY.opp;
+    if (LOBBY.active && screen === "select") {
+      if (LOBBY.kind === "raid" && mode === "raid" && p2Pick !== LOBBY.opp) p2Pick = LOBBY.opp;
+      if (LOBBY.kind !== "raid" && mode === "vs" && p2Pick !== LOBBY.opp) p2Pick = LOBBY.opp;
+    }
+    if (screen === "over" && !overHandled) settleProgressionAndShowViral();
     baseRender();
     drawBanner();
-    drawResult();
   };
-  // Mode buttons: VS AI returns to the challenge; ARCADE / 2P become practice.
-  const baseRefresh = refreshUI;
-  refreshUI = function () { baseRefresh(); };
   refreshUI();
 })();
 

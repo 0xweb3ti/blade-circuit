@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import bot from '../bot.js';
-import { FIGHTERS, dailyKey, makeResultCode, parseResultCode, setupFor, todayKey } from '../lib/shared.js';
+import { FIGHTERS, dailyKey, makeRaidCode, makeResultCode, parseRaidCode, parseResultCode, raidSetupFor, setupFor, todayKey, weekKey } from '../lib/shared.js';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const SITE = new URL('../blade/index.html', import.meta.url).pathname;
@@ -361,6 +361,118 @@ await test('long / hostile names never break card limits', async () => {
   await h.text(long2, makeResultCode(code, false, 1, 2, 'susan'));
   await h.button(long2, 'ch:vs:x1');
   for (const u of [long, long2]) { await h.text(u, '排行'); await h.text(u, '我的'); await h.text(u, '帮助'); }
+});
+
+
+await test('weekly Boss Raid: shared HP, contributors, daily 3-run cap, boss defeat celebration & gentle push', async () => {
+  const h = harness();
+  const now = Date.UTC(2026, 11, 31, 4, 0, 0); // 2026-12-31 12:00 UTC+8
+  const wk = weekKey(now);
+  await h.friend(A, now); await h.friend(B, now);
+  let r = await h.button(A, 'nav:raid', now);
+  assert.ok(/世界Boss/.test(r.replies[0].title));
+  assert.ok(r.replies[0].buttons[0][0].url.includes('?r=' + wk));
+  // Player A deals 900 x 3 = 2700 DMG (hits daily cap of 3)
+  for (let i = 0; i < 3; i++) {
+    r = await h.text(A, makeRaidCode(wk, 900, 'steel'), now);
+    assert.ok(/伤害已计入/.test(r.replies[0].title));
+  }
+  // 4th run on same day rejected
+  r = await h.text(A, makeRaidCode(wk, 500, 'steel'), now);
+  assert.ok(/已经提交满 3 次/.test(r.replies[0]));
+  // Player B deals 900 x 2 = 1800 DMG (total 4500, 500 HP left)
+  await h.text(B, makeRaidCode(wk, 900, 'junchi'), now);
+  await h.text(B, makeRaidCode(wk, 900, 'junchi'), now);
+  // Player B lands killing blow (600 DMG >= 500 HP left)
+  r = await h.text(B, makeRaidCode(wk, 600, 'junchi'), now);
+  assert.ok(/终结了本周世界Boss/.test(r.replies[0].title));
+  assert.equal(r.pushes.length, 1);
+  assert.equal(r.pushes[0].to, A.id);
+  assert.ok(/全服世界Boss已被击杀/.test(r.pushes[0].msg.title));
+  // Slayer badge awarded to B
+  const pB = JSON.parse(h.kv.get('u/' + B.id));
+  assert.ok(pB.bd.includes('slayer'));
+  // Wrong week rejected
+  r = await h.text(A, makeRaidCode('2025W01', 400, 'steel'), now);
+  assert.ok(/本周是/.test(r.replies[0]));
+});
+
+await test('raid code validation: bad checksum, out-of-range dmg, unknown fighter rejected', async () => {
+  const h = harness();
+  const wk = weekKey(Date.now());
+  await h.friend(A);
+  const valid = makeRaidCode(wk, 350, 'steel');
+  const badChk = valid.slice(0, -1) + (valid.endsWith('0') ? '1' : '0');
+  assert.equal(parseRaidCode(badChk).error, 'checksum');
+  assert.equal(parseRaidCode('BC-R' + wk + '-D0-STEEL-AAA').error, 'dmg');
+  assert.equal(parseRaidCode('BC-R' + wk + '-D300-NOONE-AAA').error, 'fighter');
+  let r = await h.text(A, badChk);
+  assert.ok(/校验失败/.test(r.replies[0]));
+  r = await h.text(A, 'BC-R' + wk + '-D9999-STEEL-AAA');
+  assert.ok(/格式有误/.test(r.replies[0]));
+});
+
+await test('weekly season leaderboard, rollover champion crown & cleanup of old weeks', async () => {
+  const h = harness();
+  const w1 = Date.UTC(2026, 11, 24, 4, 0, 0); // Week 52
+  const w2 = Date.UTC(2026, 11, 31, 4, 0, 0); // Week 53
+  const w5 = Date.UTC(2027, 0, 21, 4, 0, 0);  // 3+ weeks later
+  const wk1 = weekKey(w1);
+  await h.friend(A, w1); await h.friend(B, w1);
+  await h.text(A, makeRaidCode(wk1, 600, 'steel'), w1);
+  await h.text(B, makeRaidCode(wk1, 200, 'junchi'), w1);
+  // In week 2, schedule rollover crowns A as last season champion
+  await h.schedule(w2);
+  const pA = JSON.parse(h.kv.get('u/' + A.id));
+  assert.ok(pA.bd.includes('champ'));
+  const rk = await h.text(B, '排行', w2);
+  assert.ok(/上周赛季霸主/.test(rk.replies[0].text) && /Tamjid/.test(rk.replies[0].text));
+  // Cleanup prunes old season & raid keys after 3+ weeks
+  await h.schedule(w5);
+  assert.equal(h.kv.get('rd/' + wk1), undefined);
+  assert.equal(h.kv.get('lb/s/' + wk1), undefined);
+});
+
+await test('daily streak & 3 daily missions grant +25 season bonus and display in profile', async () => {
+  const h = harness();
+  const now = Date.UTC(2026, 11, 31, 4, 0, 0);
+  const day = todayKey(now);
+  const wk = weekKey(now);
+  await h.friend(A, now); await h.friend(B, now);
+  // 1. Daily fight
+  await h.text(A, makeResultCode(dailyKey(day), true, 2, 0, 'steel'), now);
+  // 2. Boss Raid
+  await h.text(A, makeRaidCode(wk, 300, 'steel'), now);
+  // 3. Friend challenge settled
+  await h.button(A, 'ch:new', now);
+  const code = codes(h)[0];
+  await h.text(B, code, now);
+  await h.text(A, makeResultCode(code, true, 2, 0, 'steel'), now);
+  await h.text(B, makeResultCode(code, false, 0, 2, 'junchi'), now);
+  const pA = JSON.parse(h.kv.get('u/' + A.id));
+  assert.equal(pA.ds, 1);
+  assert.equal(pA.ms.claimed, 1);
+  const prof = await h.text(A, '任务', now);
+  assert.ok(flat(prof.replies).includes('3/3'));
+});
+
+await test('v1 data migration preserves existing ELO, wins, losses, rivalries and upgrades safely', async () => {
+  const h = harness();
+  const now = Date.UTC(2026, 11, 31, 4, 0, 0);
+  // Seed a raw v1 user record (no ds, bds, dd, swk, sp, rd, bd, ms fields)
+  h.kv.set('u/' + A.id, JSON.stringify({
+    id: A.id, n: 'Tamjid', lang: 'zh', e: 1288, w: 9, l: 2, d: 1, s: 4, bs: 6,
+    rv: { 'u-junchi': { n: 'Junchi', w: 3, l: 1, d: 0 } }, dy: null, t: now - 86400000,
+  }));
+  const r = await h.text(A, '战绩', now);
+  const flatR = flat(r.replies);
+  assert.ok(flatR.includes('1288 ELO'), 'preserved ELO');
+  assert.ok(flatR.includes('9胜 2负 1平'), 'preserved W/L/D');
+  assert.ok(flatR.includes('Junchi (3-1)'), 'preserved rival');
+  const migrated = JSON.parse(h.kv.get('u/' + A.id));
+  assert.equal(migrated.e, 1288);
+  assert.equal(migrated.ds, 0);
+  assert.ok(Array.isArray(migrated.bd));
 });
 
 await test('every message emitted in this run passed card validation (' + allMessages.length + ' messages)', () => {
