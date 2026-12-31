@@ -62,6 +62,22 @@ A social pixel fighting **TapeTape Service Account** + standalone 60FPS 2D fight
 - **In game**: bot game links carry `&cl=TAG`, and the victory screen and share card show [TAG].
 - Names/tags are filtered for profanity and impersonation; existing player data is migrated automatically.
 
+## 📱 v2.3 手机横屏与操作 / Mobile landscape & controls (v2.3)
+
+- **手机横屏**：手机上竞技场背景铺满整个屏幕，超级必杀能量条移到顶部 HUD；手机竖持时整个游戏自动旋转 90° 铺满屏幕（横屏显示），触摸坐标同步换算；手机真正横过来时无缝切换为原生横屏。首次点按会尝试锁定横屏/全屏，失败也不影响（多数应用内浏览器会禁止）。
+- **标准触屏操作**：左侧任意位置按下出现浮动摇杆（左右移动、上推跳跃、下拉防御、快速横滑冲刺）；右侧菱形四键：左 轻击、右 重击、上 特技、下 超必杀（满能量发光）。支持多点触控、可选震动、半透明不遮挡角色。
+- **简单模式**：触屏默认开启，连续点按轻击自动连招，特技/超必杀单点即可使出；可切换「专业」手动模式。键盘默认专业模式。
+- **⚙ 操作设置**：按键大小、透明度、左手模式、震动、简单/专业、键盘改键（保存到本机，可恢复默认）和操作指南。
+- **手柄**：支持标准手柄（左摇杆/十字键移动，A/X 轻击、B 重击、Y 特技、RB/RT 超必杀），连接时提示。
+- 电脑版界面与默认键位保持不变。
+
+- **Phones play in landscape**: the arena background fills the entire phone screen, and the super meters are in the top HUD. holding the phone upright rotates the whole game 90° to fill the screen, with touch coordinates mapped through the rotation; turning the phone sideways switches seamlessly to native landscape. The first tap tries orientation lock / fullscreen; if the in-app browser blocks it, nothing breaks.
+- **Standard touch controls**: a floating joystick appears wherever the left thumb lands (left/right move, up jump, down block, quick horizontal flick dash); four diamond buttons on the right: left Light, right Heavy, top Special, bottom Super (glows when ready). Multi-touch, optional haptics, semi-transparent.
+- **Easy mode**: on by default for touch; repeated Light taps chain combos and Special/Super come out with one tap. A Pro toggle restores manual play. Keyboard defaults to Pro.
+- **⚙ Controls settings**: button size, opacity, left-handed mode, haptics, Easy/Pro, keyboard remapping (saved on the device, reset to defaults) and a controls guide.
+- **Gamepad**: standard mapping (left stick/D-pad move, A/X Light, B Heavy, Y Special, RB/RT Super) with a connected toast.
+- Desktop layout and default key bindings are unchanged.
+
 ## 🎮 操作说明 / Controls
 - **Mobile / 手机端**: 屏幕左下方向键（支持滑动）+ 右下 轻击 / 重击 / 特技 / 超必杀
 - **1P Keyboard**: 方向键移动（双击 / Shift 冲刺）· ↑ 跳跃 · ↓ 防御 · `J/Z` 轻击 · `K/X` 重击 · `L/C` 特技 · `U/Space/V` 超必杀（支持 WASD）
