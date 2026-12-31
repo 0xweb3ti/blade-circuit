@@ -475,6 +475,275 @@ await test('v1 data migration preserves existing ELO, wins, losses, rivalries an
   assert.ok(Array.isArray(migrated.bd));
 });
 
+
+const D = { id: 'u-hanli', name: 'HanLi' };
+const E = { id: 'u-kexin', name: 'Kexin' };
+const clanIds = (h) => [...h.kv.keys()].filter((k) => k.startsWith('k/')).map((k) => k.slice(2));
+const usr = (h, u) => JSON.parse(h.kv.get('u/' + u.id));
+async function mkClan(h, u, name, tag, now = Date.now()) {
+  await h.button(u, 'cl:create', now);
+  await h.text(u, name, now);
+  await h.text(u, tag, now);
+  return usr(h, u).cl;
+}
+async function joinClanT(h, u, id, now = Date.now()) {
+  await h.text(u, '加入战队 CL-' + id, now);
+  return h.button(u, 'cl:join:' + id, now);
+}
+
+await test('clans: lobby has 🛡 战队 button; create via buttons + typed name/tag; creator is leader', async () => {
+  const h = harness();
+  const g = await h.friend(A);
+  assert.ok(g.replies[0].buttons.flat().some((x) => x.data === 'nav:clan'));
+  const home = await h.button(A, 'nav:clan');
+  assert.ok(home.replies[0].buttons.flat().some((x) => x.data === 'cl:create'));
+  const id = await mkClan(h, A, '磁带战队', 'tape');
+  assert.match(id, /^[A-Z2-9]{5}$/);
+  const p = usr(h, A);
+  assert.equal(p.cr, 'leader'); assert.equal(p.ct, 'TAPE');
+  const c = JSON.parse(h.kv.get('k/' + id));
+  assert.equal(c.leader, A.id); assert.equal(c.tag, 'TAPE');
+  const page = await h.text(A, '战队');
+  const f = flat(page.replies);
+  assert.ok(f.includes('磁带战队 [TAPE]') && f.includes('CL-' + id) && f.includes('队长'));
+  // play links carry the clan tag
+  const lobby = await h.text(A, '大厅');
+  assert.ok(lobby.replies[0].buttons.flat().some((x) => x.url && x.url.includes('cl=TAPE')));
+  await h.button(A, 'ch:new');
+  const code = codes(h)[0];
+  const ch = await h.text(A, code);
+  assert.ok(flat(ch.replies).includes('cl=TAPE'));
+});
+
+await test('clans: name/tag limits, profanity, impersonation, uniqueness', async () => {
+  const h = harness();
+  await h.friend(A); await h.friend(B); await h.friend(C); await h.friend(D);
+  await mkClan(h, A, 'Tape Kings', 'TAPE');
+  const bad = [
+    [B, 'x', 'AB', /2～12/],
+    [B, '这个名字实在是太长太长了吧', 'AB', /2～12/],
+    [B, 'fuckers', 'AB', /不合适/],
+    [B, '傻逼队', 'AB', /不合适/],
+    [B, 'TapeTape官方', 'AB', /官方/],
+    [B, 'Admin Squad', 'AB', /官方/],
+    [B, 'tape  kings', 'AB', /已经有叫/],
+  ];
+  for (const [u, name, , re] of bad) {
+    await h.button(u, 'cl:create');
+    const r = await h.text(u, name);
+    assert.ok(re.test(r.replies[0]), name + ' -> ' + flat(r.replies));
+    await h.button(u, 'cl:cancelpend');
+  }
+  for (const [tag, re] of [['A', /2～5/], ['TOOLONG', /2～5/], ['T@P', /2～5/], ['FUCK', /不可用/], ['ADMIN', /不可用/], ['tape', /已被使用/]]) {
+    await h.button(B, 'cl:create');
+    await h.text(B, 'Other Clan');
+    const r = await h.text(B, tag);
+    assert.ok(re.test(r.replies[0]), tag + ' -> ' + flat(r.replies));
+    await h.button(B, 'cl:cancelpend');
+  }
+  assert.equal(clanIds(h).length, 1);
+  // typed cancel
+  await h.button(B, 'cl:create');
+  const c = await h.text(B, '取消');
+  assert.ok(/已取消/.test(c.replies[0]));
+  assert.equal(usr(h, B).pend, '');
+});
+
+await test('clans: join by code / invite button, one clan per player, unknown code, 30-member cap', async () => {
+  const h = harness();
+  for (const u of [A, B, C]) await h.friend(u);
+  const id = await mkClan(h, A, 'Alpha', 'AAA');
+  const id2 = await mkClan(h, C, 'Beta', 'BBB');
+  let r = await h.text(B, 'CL-' + id.toLowerCase());
+  assert.ok(/战队邀请/.test(r.replies[0].title));
+  r = await h.button(B, 'cl:inv:' + id);
+  assert.ok(r.replies[0].buttons.flat().some((x) => x.data === 'cl:join:' + id));
+  r = await h.button(B, 'cl:join:' + id);
+  assert.ok(/你加入了战队 Alpha/.test(r.replies[0]));
+  assert.equal(r.pushes.length, 1); assert.equal(r.pushes[0].to, A.id);
+  assert.equal(usr(h, B).cl, id);
+  r = await h.text(B, '加入战队 CL-' + id2);
+  assert.ok(/已经在战队 Alpha/.test(flat(r.replies)));
+  r = await h.button(B, 'cl:join:' + id2);
+  assert.ok(/已经在战队/.test(r.replies[0]));
+  r = await h.text(B, 'CL-ZZZZZ');
+  assert.ok(/找不到战队/.test(r.replies[0]));
+  // fill C's clan to 30
+  const c = JSON.parse(h.kv.get('k/' + id2));
+  for (let i = 0; i < 29; i++) c.m.push({ id: 'ghost' + i, n: 'G' + i, r: 'member', j: i, wk: '', wp: 0 });
+  h.kv.set('k/' + id2, JSON.stringify(c));
+  await h.button(B, 'cl:leave'); await h.button(B, 'cl:leaveok');
+  r = await h.button(B, 'cl:join:' + id2);
+  assert.ok(/满员/.test(r.replies[0]));
+});
+
+await test('clans: leave, kick permissions, promote deputy, transfer leadership, auto-transfer, disband', async () => {
+  const h = harness();
+  for (const u of [A, B, C, D]) await h.friend(u);
+  const id = await mkClan(h, A, 'Alpha', 'AAA');
+  for (const u of [B, C, D]) await joinClanT(h, u, id);
+  // member cannot manage
+  let r = await h.button(B, 'cl:manage');
+  assert.ok(/只有队长和副队长/.test(r.replies[0]));
+  r = await h.button(B, 'cl:kick:' + C.id);
+  assert.ok(/没有权限/.test(r.replies[0]));
+  // promote B to deputy
+  await h.button(A, 'cl:promote:' + B.id);
+  assert.equal(JSON.parse(h.kv.get('k/' + id)).m.find((m) => m.id === B.id).r, 'deputy');
+  // deputy cannot kick leader or promote
+  r = await h.button(B, 'cl:kick:' + A.id);
+  assert.ok(/没有权限|无法管理/.test(flat(r.replies)));
+  r = await h.button(B, 'cl:promote:' + C.id);
+  assert.ok(/只有队长/.test(r.replies[0]));
+  // deputy kicks D
+  await h.button(B, 'cl:kick:' + D.id);
+  r = await h.button(B, 'cl:kickok:' + D.id);
+  assert.ok(r.pushes.some((x) => x.to === D.id && /移出战队/.test(flat(x.msg))));
+  assert.equal(usr(h, D).cl, '');
+  assert.equal(JSON.parse(h.kv.get('k/' + id)).m.length, 3);
+  // transfer leadership A -> C, A becomes deputy
+  await h.button(A, 'cl:transfer:' + C.id);
+  r = await h.button(A, 'cl:transferok:' + C.id);
+  let c = JSON.parse(h.kv.get('k/' + id));
+  assert.equal(c.leader, C.id);
+  assert.equal(c.m.find((m) => m.id === A.id).r, 'deputy');
+  assert.ok(r.pushes.some((x) => x.to === C.id));
+  // leader C leaves -> auto-transfer to deputy (A or B)
+  await h.button(C, 'cl:leave');
+  r = await h.button(C, 'cl:leaveok');
+  c = JSON.parse(h.kv.get('k/' + id));
+  assert.equal(c.m.length, 2);
+  assert.ok([A.id, B.id].includes(c.leader));
+  assert.equal(c.m.find((m) => m.id === c.leader).r, 'leader');
+  assert.ok(r.pushes.some((x) => x.to === c.leader && /队长/.test(flat(x.msg))));
+  // remaining members leave -> disband, names freed
+  const lead = c.leader, other = c.m.find((m) => m.id !== lead).id;
+  await h.button({ id: other }, 'cl:leaveok');
+  await h.button({ id: lead }, 'cl:leaveok');
+  assert.equal(h.kv.get('k/' + id), undefined);
+  assert.equal(h.kv.get('kn/alpha'), undefined);
+  assert.equal(h.kv.get('kt/AAA'), undefined);
+});
+
+await test('clans: points from member activity + inter-clan rivalry bonus', async () => {
+  const h = harness();
+  const now = Date.UTC(2026, 11, 31, 4, 0, 0);
+  for (const u of [A, B, C]) await h.friend(u, now);
+  const idA = await mkClan(h, A, 'Alpha', 'AAA', now);
+  await joinClanT(h, B, idA, now);
+  const idC = await mkClan(h, C, 'Beta', 'BBB', now);
+  const wk = weekKey(now);
+  // daily fight by A: season points mirrored to clan
+  await h.text(A, makeResultCode(dailyKey(todayKey(now)), true, 2, 0, 'steel'), now);
+  let cA = JSON.parse(h.kv.get('k/' + idA));
+  const afterDaily = cA.wp;
+  assert.ok(afterDaily >= 20, 'daily points ' + afterDaily);
+  // raid by B
+  await h.text(B, makeRaidCode(wk, 300, 'junchi'), now);
+  cA = JSON.parse(h.kv.get('k/' + idA));
+  assert.ok(cA.wp > afterDaily);
+  const beforeFight = cA.wp;
+  // A (Alpha) vs C (Beta): A wins -> Alpha +30 +15 rivalry
+  await h.button(A, 'ch:new', now);
+  const code = codes(h)[0];
+  await h.text(C, code, now);
+  await h.text(A, makeResultCode(code, true, 2, 0, 'steel'), now);
+  await h.text(C, makeResultCode(code, false, 0, 2, 'susan'), now);
+  cA = JSON.parse(h.kv.get('k/' + idA));
+  const cC = JSON.parse(h.kv.get('k/' + idC));
+  assert.equal(cA.wp, beforeFight + 30 + 15);
+  assert.equal(cC.wp, 10);
+  assert.equal(cA.xp, cA.wp);
+  const board = JSON.parse(h.kv.get('lb/k/' + wk));
+  assert.equal(board[0].id, idA);
+  const page = await h.text(A, '战队', now);
+  assert.ok(/第 1 名/.test(flat(page.replies)));
+  // same-clan fight gives no rivalry bonus
+  const before2 = cA.wp;
+  await h.button(A, 'ch:new', now);
+  const code2 = codes(h).find((x) => x !== code);
+  await h.text(B, code2, now);
+  await h.text(A, makeResultCode(code2, true, 2, 0, 'steel'), now);
+  await h.text(B, makeResultCode(code2, false, 0, 2, 'junchi'), now);
+  cA = JSON.parse(h.kv.get('k/' + idA));
+  assert.equal(cA.wp, before2 + 30 + 10);
+});
+
+await test('clans: weekly rollover crowns top clan, titles for members, archive and prune', async () => {
+  const h = harness();
+  const w1 = Date.UTC(2026, 11, 24, 4, 0, 0);
+  const w2 = Date.UTC(2026, 11, 31, 4, 0, 0);
+  const w12 = Date.UTC(2027, 2, 18, 4, 0, 0);
+  for (const u of [A, B, C]) await h.friend(u, w1);
+  const idA = await mkClan(h, A, 'Alpha', 'AAA', w1);
+  await joinClanT(h, B, idA, w1);
+  const idC = await mkClan(h, C, 'Beta', 'BBB', w1);
+  const wk1 = weekKey(w1);
+  await h.text(A, makeRaidCode(wk1, 600, 'steel'), w1);
+  await h.text(C, makeRaidCode(wk1, 100, 'susan'), w1);
+  await h.schedule(w2);
+  const cA = JSON.parse(h.kv.get('k/' + idA));
+  assert.equal(cA.crowns, 1);
+  assert.ok(usr(h, A).bd.includes('clanchamp'));
+  assert.ok(usr(h, B).bd.includes('clanchamp'));
+  assert.ok(!usr(h, C).bd.includes('clanchamp'));
+  assert.ok(h.kv.get('ka/' + wk1));
+  const rk = await h.text(C, '战队榜', w2);
+  assert.ok(/上周冠军战队/.test(rk.replies[0].text) && /Alpha/.test(rk.replies[0].text));
+  // second schedule does not double-crown
+  h.kv.set('meta/clean', '0');
+  await h.schedule(w2 + 2 * 3600 * 1000);
+  assert.equal(JSON.parse(h.kv.get('k/' + idA)).crowns, 1);
+  await h.schedule(w12);
+  assert.equal(h.kv.get('lb/k/' + wk1), undefined);
+  assert.equal(h.kv.get('ka/' + wk1), undefined);
+});
+
+await test('clans: raid board shows clan contributors; gentle top-3 and boss-fall pushes to clan members', async () => {
+  const h = harness();
+  const now = Date.UTC(2026, 11, 31, 4, 0, 0);
+  for (const u of [A, B, C, D, E]) await h.friend(u, now);
+  const idA = await mkClan(h, A, 'Alpha', 'AAA', now);
+  await joinClanT(h, B, idA, now); // B never raids
+  const idC = await mkClan(h, C, 'Beta', 'BBB', now);
+  await joinClanT(h, D, idC, now);
+  const idE = await mkClan(h, E, 'Gamma', 'GGG', now);
+  const wk = weekKey(now);
+  let r = await h.text(A, makeRaidCode(wk, 500, 'steel'), now);
+  assert.equal(r.pushes.filter((x) => x.to === B.id && /前三/.test(flat(x.msg))).length, 1);
+  r = await h.text(A, makeRaidCode(wk, 100, 'steel'), now);
+  assert.equal(r.pushes.filter((x) => /前三/.test(flat(x.msg))).length, 0, 'top-3 push only once');
+  await h.text(C, makeRaidCode(wk, 300, 'susan'), now);
+  await h.text(E, makeRaidCode(wk, 200, 'phoenix'), now);
+  const board = await h.text(B, 'boss', now);
+  const txt = board.replies[0].text;
+  assert.ok(/战队贡献榜/.test(txt));
+  assert.ok(txt.indexOf('[AAA] Alpha — 600') < txt.indexOf('[BBB] Beta — 300') && txt.indexOf('[BBB] Beta — 300') < txt.indexOf('[GGG] Gamma — 200'));
+  // finish the boss
+  const raid = JSON.parse(h.kv.get('rd/' + wk));
+  raid.hp = 100; h.kv.set('rd/' + wk, JSON.stringify(raid));
+  r = await h.text(D, makeRaidCode(wk, 150, 'hanli'), now);
+  assert.ok(/终结/.test(r.replies[0].title));
+  const toB = r.pushes.filter((x) => x.to === B.id);
+  assert.equal(toB.length, 1, 'non-fighting clan member gets exactly one boss-fall push');
+  assert.ok(/世界Boss已被击杀/.test(flat(toB[0].msg)));
+  assert.equal(r.pushes.filter((x) => x.to === A.id).length, 1, 'contributor not double-pushed');
+  assert.ok(r.pushes.length <= 20);
+});
+
+await test('clans: migration keeps v1/v2 users intact and adds empty clan fields', async () => {
+  const h = harness();
+  const now = Date.UTC(2026, 11, 31, 4, 0, 0);
+  h.kv.set('u/' + A.id, JSON.stringify({ id: A.id, n: 'Tamjid', lang: 'zh', e: 1288, w: 9, l: 2, d: 1, s: 4, bs: 6, rv: {}, dy: null, ds: 3, sp: 40, swk: weekKey(now), bd: ['slayer'], t: now }));
+  const r = await h.text(A, '战绩', now);
+  const p = usr(h, A);
+  assert.equal(p.e, 1288); assert.equal(p.ds, 3); assert.equal(p.sp, 40);
+  assert.equal(p.cl, ''); assert.equal(p.ct, ''); assert.equal(p.pend, '');
+  assert.ok(flat(r.replies).includes('屠龙勇者'));
+  const lobby = await h.text(A, '大厅', now);
+  assert.ok(!flat(lobby.replies).includes('cl='), 'no clan tag for clanless players');
+});
+
 await test('every message emitted in this run passed card validation (' + allMessages.length + ' messages)', () => {
   assert.ok(allMessages.length > 40);
 });

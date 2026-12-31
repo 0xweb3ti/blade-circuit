@@ -60,6 +60,22 @@ if (process.argv.includes('--demo')) {
   const raidB = makeRaidCode(weekKey(now), 380, 'junchi');
   await step(tamjid, 'reports raid ' + raidA, () => bot.onText(b, { user: tamjid, text: raidA, now }));
   await step(junchi, 'reports raid ' + raidB, () => bot.onText(b, { user: junchi, text: raidB, now }));
+  // ---- clans
+  await step(tamjid, 'taps 🛡 战队', () => bot.onButton(b, { user: tamjid, data: 'nav:clan', text: '', now }));
+  await step(tamjid, 'taps ➕ 创建战队', () => bot.onButton(b, { user: tamjid, data: 'cl:create', text: '', now }));
+  await step(tamjid, 'sends clan name 磁带战队', () => bot.onText(b, { user: tamjid, text: '磁带战队', now }));
+  await step(tamjid, 'sends clan tag TAPE', () => bot.onText(b, { user: tamjid, text: 'TAPE', now }));
+  const clanId = [...kv.keys()].find((k) => k.startsWith('k/')).slice(2);
+  await step(tamjid, 'taps 📨 邀请好友', () => bot.onButton(b, { user: tamjid, data: 'cl:invite', text: '', now }));
+  await step(junchi, 'sends 加入战队 CL-' + clanId, () => bot.onText(b, { user: junchi, text: '加入战队 CL-' + clanId, now }));
+  await step(junchi, 'taps ✅ 加入战队', () => bot.onButton(b, { user: junchi, data: 'cl:join:' + clanId, text: '', now }));
+  await step(tamjid, 'opens clan page', () => bot.onButton(b, { user: tamjid, data: 'nav:clan', text: '', now }));
+  await step(tamjid, 'taps ⚙ 管理成员', () => bot.onButton(b, { user: tamjid, data: 'cl:manage', text: '', now }));
+  await step(tamjid, 'promotes Junchi to deputy', () => bot.onButton(b, { user: tamjid, data: 'cl:promote:junchi', text: '', now }));
+  await step(junchi, 'sends 战队榜', () => bot.onText(b, { user: junchi, text: '战队榜', now }));
+  await step(tamjid, 'reports another raid run for the clan', () => bot.onText(b, { user: tamjid, text: makeRaidCode(weekKey(now), 250, 'steel'), now }));
+  await step(tamjid, 'opens clan page after activity', () => bot.onButton(b, { user: tamjid, data: 'nav:clan', text: '', now }));
+  await step(tamjid, 'returns to lobby (Play link carries [TAPE])', () => bot.onButton(b, { user: tamjid, data: 'nav:home', text: '', now }));
   const all = log.join('\n');
   const checks = [
     ['challenge created', all.includes('挑战 BC-' + code)],
@@ -70,6 +86,13 @@ if (process.argv.includes('--demo')) {
     ['ranking updated', /Tamjid — 10\d\d/.test(all)],
     ['rematch invite pushed', all.includes('向你发起再战')],
     ['boss raid damage recorded', all.includes('世界Boss伤害已计入')],
+    ['clan created with tag', all.includes('战队 磁带战队 [TAPE] 创建成功')],
+    ['clan invite text shareable', all.includes('加入战队 CL-' + clanId)],
+    ['friend joined clan + leader push', all.includes('你加入了战队 磁带战队') && all.includes('加入了你的战队')],
+    ['clan points from activity', /本周战队积分：[1-9]/.test(all)],
+    ['deputy promoted', all.includes('已任命 Junchi 为副队长')],
+    ['clan leaderboard shown', all.includes('本周战队榜')],
+    ['game links carry clan tag', all.includes('cl=TAPE')],
   ];
   console.log('\n=== demo checks');
   let ok = true;

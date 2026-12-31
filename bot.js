@@ -29,6 +29,8 @@ import {
   setupFor,
   todayKey,
   weekKey,
+  playUrl,
+  withClan,
 } from './lib/shared.js';
 
 const CHALLENGE_TTL = 48 * 3600 * 1000; // open challenges expire after 48 h
@@ -88,6 +90,7 @@ function badgeLabels(bd, lang) {
   const map = {
     slayer: zh ? '🐉屠龙勇者' : '🐉Boss Slayer',
     champ: zh ? '👑赛季霸主' : '👑Season Champ',
+    clanchamp: zh ? '🛡战队冠军' : '🛡Clan Champion',
   };
   return bd.map((k) => map[k]).filter(Boolean).join(' · ');
 }
@@ -113,6 +116,12 @@ function migrateUser(p, now) {
   if (typeof p.rd !== 'number') p.rd = 0;
   if (!Array.isArray(p.bd)) p.bd = [];
   if (p.ms === undefined) p.ms = null;
+  // v2.2 clan fields (existing players start with no clan)
+  if (typeof p.cl !== 'string') p.cl = '';
+  if (typeof p.ct !== 'string') p.ct = '';
+  if (typeof p.cr !== 'string') p.cr = '';
+  if (typeof p.pend !== 'string') p.pend = '';
+  if (typeof p.pdraft !== 'string') p.pdraft = '';
   if (now) p.t = now;
   return p;
 }
@@ -180,6 +189,7 @@ async function addSeasonPoints(b, p, pts, now) {
   if (i >= 0) list[i] = entry; else list.push(entry);
   list.sort((x, y) => y.sp - x.sp);
   b.kv.put(key, JSON.stringify(list.slice(0, TOP_N)));
+  await addClanPoints(b, p, pts, now);
 }
 
 function getMissions(p, day) {
@@ -293,6 +303,7 @@ function topRival(p) {
 const L = {
   en: {
     play: '▶ Play BLADE CIRCUIT',
+    clan: '🛡 Clan',
     challenge: '⚔ Challenge friend',
     raid: '🐉 Boss Raid',
     rank: '🏆 Rankings',
@@ -306,6 +317,7 @@ const L = {
   },
   zh: {
     play: '▶ 开始游戏',
+    clan: '🛡 战队',
     challenge: '⚔ 挑战好友',
     raid: '🐉 世界Boss',
     rank: '🏆 排行榜',
@@ -324,9 +336,9 @@ function lobbyButtons(p, now) {
   const day = todayKey(now);
   const ds = setupFor(dailyKey(day));
   return [
-    [{ label: t.play, url: GAME_URL }, { label: t.raid, data: 'nav:raid' }],
+    [{ label: t.play, url: playUrl(p.ct) }, { label: t.raid, data: 'nav:raid' }, { label: t.clan, data: 'nav:clan' }],
     [{ label: t.challenge, data: 'ch:new' }, { label: t.rank, data: 'nav:rank' }],
-    [{ label: t.daily, url: dailyUrl(day, ds.opp, ds.seed) }, { label: t.help, data: 'nav:help' }, { label: t.lang, data: 'set:lang' }],
+    [{ label: t.daily, url: dailyUrl(day, ds.opp, ds.seed, p.ct) }, { label: t.help, data: 'nav:help' }, { label: t.lang, data: 'set:lang' }],
   ];
 }
 
@@ -386,7 +398,7 @@ function challengeCard(p, c, now, role) {
   const zh = p.lang === 'zh';
   const t = L[p.lang];
   const other = role === 'a' ? c.bn : c.an;
-  const url = challengeUrl(c.code, c.opp, c.seed, other || '');
+  const url = challengeUrl(c.code, c.opp, c.seed, other || '', p.ct);
   const hours = Math.max(1, Math.round((CHALLENGE_TTL - (now - c.t0)) / 3600000));
   const text = role === 'a'
     ? (zh
@@ -437,7 +449,7 @@ async function createChallenge(b, p, now, vsId) {
         : 'New challenge BC-' + code + ': tap Join to accept, then open the game and fight.',
       buttons: [[
         { label: vz ? '⚔ 接受挑战' : '⚔ Join rematch', data: 'join:' + code },
-        { label: vz ? '▶ 打开游戏' : '▶ Open game', url: challengeUrl(code, c.opp, c.seed, p.n) },
+        { label: vz ? '▶ 打开游戏' : '▶ Open game', url: challengeUrl(code, c.opp, c.seed, p.n, await tagOf(b, vsId)) },
       ]],
     }));
   }
@@ -478,13 +490,18 @@ async function joinChallenge(b, p, code, now) {
     text: az
       ? '挑战 BC-' + code + '：你们都对战电脑 ' + fighterName(c.opp, 'zh') + '。点下面开始，打完把结果码发给我。'
       : 'Challenge BC-' + code + ': you both fight the CPU ' + fighterName(c.opp, 'en') + '. Tap below to play, then send me your result code.',
-    buttons: [[{ label: az ? '▶ 开始挑战' : '▶ Play challenge', url: challengeUrl(code, c.opp, c.seed, p.n) }]],
+    buttons: [[{ label: az ? '▶ 开始挑战' : '▶ Play challenge', url: challengeUrl(code, c.opp, c.seed, p.n, await tagOf(b, c.a)) }]],
   }));
 }
 
 async function langOf(b, uid) {
   const p = parseJson(await b.kv.get('u/' + uid));
   return p && p.lang === 'en' ? 'en' : 'zh';
+}
+
+async function tagOf(b, uid) {
+  const p = parseJson(await b.kv.get('u/' + uid));
+  return p && typeof p.ct === 'string' ? p.ct : '';
 }
 
 async function cancelChallenges(b, p, now, code) {
@@ -539,6 +556,11 @@ async function settle(b, c, now) {
   await addSeasonPoints(b, bp, outcomeB === 'w' ? 30 : outcomeB === 'd' ? 15 : 10, now);
   await touchActivity(b, a, 'friend', now);
   await touchActivity(b, bp, 'friend', now);
+  if (a.cl && bp.cl && a.cl !== bp.cl) {
+    if (outcomeA === 'w') await addClanPoints(b, a, CLAN_RIVALRY_WIN, now);
+    else if (outcomeA === 'l') await addClanPoints(b, bp, CLAN_RIVALRY_WIN, now);
+    else { await addClanPoints(b, a, CLAN_RIVALRY_DRAW, now); await addClanPoints(b, bp, CLAN_RIVALRY_DRAW, now); }
+  }
   saveUser(b, a); saveUser(b, bp);
   await updateTop(b, a); await updateTop(b, bp);
   c.st = 'done'; c.res = outcomeA === 'w' ? a.id : outcomeA === 'l' ? bp.id : 'draw'; c.t2 = now;
@@ -628,7 +650,7 @@ async function reportResult(b, p, r, now) {
   b.push(otherId, buildCard({
     title: oz ? '⚔ ' + p.n + ' 已完成挑战 BC-' + c.code : '⚔ ' + p.n + ' finished challenge BC-' + c.code,
     text: oz ? '轮到你了！打开挑战，打完把结果码发给我。' : 'Your turn! Play the challenge, then send me your result code.',
-    buttons: [[{ label: oz ? '▶ 开始挑战' : '▶ Play challenge', url: challengeUrl(c.code, c.opp, c.seed, p.n) }]],
+    buttons: [[{ label: oz ? '▶ 开始挑战' : '▶ Play challenge', url: challengeUrl(c.code, c.opp, c.seed, p.n, await tagOf(b, otherId)) }]],
   }));
 }
 
@@ -698,6 +720,11 @@ async function showRaid(b, p, now) {
   } else {
     lines.push('', zh ? '还没有人发起讨伐，抢占首刀吧！' : 'No damage dealt yet — strike the first blow!');
   }
+  const clanTop = raidClanList(raid).slice(0, 5);
+  if (clanTop.length) {
+    lines.push('', zh ? '🛡 战队贡献榜' : '🛡 Clan contributors');
+    clanTop.forEach((x, i) => lines.push((medals[i] || (i + 1) + '.') + ' [' + x.tag + '] ' + x.name + ' — ' + x.dmg + ' DMG' + (p.cl === x.id ? (zh ? '（你的战队）' : ' (your clan)') : '')));
+  }
   b.reply(buildCard({
     title: (zh ? '🐉 世界Boss · ' : '🐉 Boss Raid · ') + wk,
     text: lines.join('\n'),
@@ -707,7 +734,7 @@ async function showRaid(b, p, now) {
       [zh ? '今日次数' : 'Today runs', todayRuns + ' / ' + RAID_DAILY_CAP + (me ? (zh ? ' · 你的累计 ' + me.dmg + ' DMG' : ' · Your total ' + me.dmg + ' DMG') : '')],
     ],
     buttons: [
-      [{ label: zh ? '▶ 讨伐世界Boss' : '▶ Fight Boss Raid', url: raidUrl(wk, raid.opp, raid.seed) }],
+      [{ label: zh ? '▶ 讨伐世界Boss' : '▶ Fight Boss Raid', url: raidUrl(wk, raid.opp, raid.seed, p.ct) }],
       [{ label: L[p.lang].rank, data: 'nav:rank' }, { label: L[p.lang].lobby, data: 'nav:home' }],
     ],
   }));
@@ -741,6 +768,7 @@ async function reportRaid(b, p, r, now) {
   prev.dayRuns = dayRuns + 1;
   raid.players[p.id] = prev;
 
+  const clanCredit = await creditRaidClan(b, p, raid, r.dmg);
   const killingBlow = wasAlive && raid.hp === 0;
   if (killingBlow) {
     raid.defeatedAt = now;
@@ -777,6 +805,7 @@ async function reportRaid(b, p, r, now) {
 
     // Gentle one-time celebration push to up to RAID_CELEB_PUSH_CAP other contributors.
     const others = Object.keys(raid.players).filter((uid) => uid !== p.id).slice(0, RAID_CELEB_PUSH_CAP);
+    const notified = new Set([p.id, ...others]);
     for (const uid of others) {
       const ol = await langOf(b, uid);
       const oz = ol === 'zh';
@@ -789,7 +818,36 @@ async function reportRaid(b, p, r, now) {
         buttons: [[{ label: L[ol].raid, data: 'nav:raid' }, { label: L[ol].rank, data: 'nav:rank' }]],
       }));
     }
+    // Clan members who did not fight still hear that the boss fell (once, capped, skipping already-notified players).
+    const clansDone = raidClanList(raid).slice(0, 10);
+    let budget = CLAN_PUSH_CAP;
+    for (const rc of clansDone) {
+      if (budget <= 0) break;
+      const cc = await loadClan(b, rc.id);
+      if (!cc) continue;
+      const sent = await pushClanMembers(b, { m: cc.m.slice(0, budget) }, notified, (cz, lang) => buildCard({
+        title: cz ? '🎉 世界Boss已被击杀！' : '🎉 The Boss Raid boss has fallen!',
+        text: cz
+          ? '本周Boss已被击败！你的战队 [' + cc.tag + '] ' + cc.name + ' 共贡献 ' + rc.dmg + ' 伤害。'
+          : 'This week\'s boss is defeated! Your clan [' + cc.tag + '] ' + cc.name + ' contributed ' + rc.dmg + ' DMG.',
+        buttons: [[{ label: L[lang].raid, data: 'nav:raid' }, { label: L[lang].clan, data: 'nav:clan' }]],
+      }));
+      for (const m of cc.m) notified.add(m.id);
+      budget -= sent;
+    }
     return;
+  }
+
+  if (clanCredit && clanCredit.enteredTop3) {
+    saveRaid(b, raid);
+    const cc = clanCredit.clan;
+    await pushClanMembers(b, cc, new Set([p.id]), (cz, lang) => buildCard({
+      title: cz ? '🛡 你的战队进入世界Boss前三！' : '🛡 Your clan reached the Boss Raid top 3!',
+      text: cz
+        ? '[' + cc.tag + '] ' + cc.name + ' 目前排名第 ' + clanCredit.rank + ' 名（' + raid.clans[cc.id].dmg + ' DMG）。一起继续输出吧！'
+        : '[' + cc.tag + '] ' + cc.name + ' is now #' + clanCredit.rank + ' (' + raid.clans[cc.id].dmg + ' DMG). Keep it up!',
+      buttons: [[{ label: L[lang].raid, data: 'nav:raid' }]],
+    }));
   }
 
   b.reply(buildCard({
@@ -803,7 +861,7 @@ async function reportRaid(b, p, r, now) {
       [zh ? '你的累计' : 'Your total', prev.dmg + ' DMG · ' + (zh ? '今日 ' : 'today ') + prev.dayRuns + '/' + RAID_DAILY_CAP],
     ],
     buttons: [
-      [{ label: zh ? '▶ 再打一轮Boss' : '▶ Raid again', url: raidUrl(wk, raid.opp, raid.seed) }],
+      [{ label: zh ? '▶ 再打一轮Boss' : '▶ Raid again', url: raidUrl(wk, raid.opp, raid.seed, p.ct) }],
       [{ label: L[p.lang].raid, data: 'nav:raid' }, { label: L[p.lang].rank, data: 'nav:rank' }, { label: L[p.lang].lobby, data: 'nav:home' }],
     ],
   }));
@@ -868,7 +926,7 @@ async function showDaily(b, p, now) {
       [zh ? '参与人数' : 'Players today', String(list.length)],
     ],
     buttons: [
-      [{ label: zh ? '▶ 开始每日挑战' : '▶ Play daily fight', url: dailyUrl(day, ds.opp, ds.seed) }],
+      [{ label: zh ? '▶ 开始每日挑战' : '▶ Play daily fight', url: dailyUrl(day, ds.opp, ds.seed, p.ct) }],
       [{ label: L[p.lang].rank, data: 'nav:rank' }, { label: L[p.lang].lobby, data: 'nav:home' }],
     ],
   }));
@@ -895,6 +953,7 @@ function showProfile(b, p, now) {
     [zh ? '世界Boss总输出' : 'Total Raid DMG', '🐉 ' + (p.rd || 0) + ' DMG'],
     [zh ? '宿敌' : 'Top rival', rival ? rival.n + ' (' + rival.w + '-' + rival.l + ')' : (zh ? '暂无' : 'none yet')],
   ];
+  if (p.cl && p.ct) fields.unshift([zh ? '战队' : 'Clan', '[' + p.ct + '] · ' + roleName(p.cr, zh)]);
   if (badges) fields.push([zh ? '荣誉称号' : 'Badges', badges]);
   b.reply(buildCard({
     title: '📊 ' + p.n,
@@ -932,19 +991,27 @@ function showHelp(b, p) {
         '2. 点 🐉 世界Boss（或发「boss」）全服共打共享血条，打完发团本伤害码给我。\n' +
         '3. 点 ⚔ 挑战好友（或发「挑战」）生成挑战码，发给好友；好友发给我即可加入。\n' +
         '4. 点 📅 每日挑战（或发「每日」）每天 00:00 换对手，冲每日榜和每周赛季榜。\n' +
-        '5. 常用指令：大厅 / 世界boss / 挑战 / 排行 / 每日 / 战绩 / 任务 / 我的 / 取消 / 语言'
+        '5. 点 🛡 战队（或发「战队」）创建或加入战队，邀请好友，一起冲每周战队榜。\n' +
+        '6. 常用指令：大厅 / 世界boss / 挑战 / 排行 / 每日 / 战队 / 战绩 / 任务 / 我的 / 取消 / 语言'
       : '1. Tap ▶ Play to fight (mobile portrait & landscape controls, shareable victory cards & beat-my-score links).\n' +
         '2. Tap 🐉 Boss Raid (or send "boss") to chip down the shared weekly Boss HP bar.\n' +
         '3. Tap ⚔ Challenge friend (or send "challenge") for a code to share with a friend.\n' +
         '4. Tap 📅 Daily fight (or send "daily") for today\'s seeded fight & weekly Season points.\n' +
-        '5. Commands: lobby / boss / challenge / rank / daily / profile / missions / mine / cancel / lang',
+        '5. Tap 🛡 Clan (or send "clan") to create or join a clan, invite friends and climb the weekly clan board.\n' +
+        '6. Commands: lobby / boss / challenge / rank / daily / clan / profile / missions / mine / cancel / lang',
     buttons: [[{ label: L[p.lang].raid, data: 'nav:raid' }, { label: L[p.lang].my, data: 'nav:profile' }, { label: L[p.lang].lobby, data: 'nav:home' }]],
   }));
 }
 
 // ---------------------------------------------------------------- router
 
+function clearPendingIfNav(p, data) {
+  if (data !== 'cl:cancelpend') { /* keep pending only while answering the prompt */ }
+}
+
 async function route(b, p, data, now) {
+  // Any other button press abandons a half-finished clan create/join prompt.
+  if (p.pend && data !== 'cl:cancelpend' && !data.startsWith('cl:create') && !data.startsWith('cl:joincode')) { clearPending(p); saveUser(b, p); }
   if (data === 'nav:home') { b.reply(lobbyCard(p, now, false)); return; }
   if (data === 'nav:rank') { await showRank(b, p, now); return; }
   if (data === 'nav:daily') { await showDaily(b, p, now); return; }
@@ -957,6 +1024,26 @@ async function route(b, p, data, now) {
   if (data.startsWith('ch:vs:')) { await createChallenge(b, p, now, data.slice(6)); return; }
   if (data.startsWith('ch:cancel:')) { await cancelChallenges(b, p, now, data.slice(10)); return; }
   if (data.startsWith('join:')) { await joinChallenge(b, p, data.slice(5).toUpperCase(), now); return; }
+  if (data.startsWith('cl:') || data === 'nav:clan') {
+    clearPendingIfNav(p, data);
+    if (data === 'nav:clan') { await showClanHome(b, p, now); return; }
+    if (data === 'cl:create') { await startClanCreate(b, p); return; }
+    if (data === 'cl:joincode') { await startClanJoinCode(b, p); return; }
+    if (data === 'cl:cancelpend') { clearPending(p); saveUser(b, p); await showClanHome(b, p, now); return; }
+    if (data === 'cl:rank') { await showClanRank(b, p, now); return; }
+    if (data === 'cl:invite') { await showClanInviteShare(b, p); return; }
+    if (data === 'cl:leave') { await leaveClan(b, p, now, false); return; }
+    if (data === 'cl:leaveok') { await leaveClan(b, p, now, true); return; }
+    if (data === 'cl:manage') { await showClanManage(b, p, now, 0); return; }
+    if (data.startsWith('cl:manage:')) { await showClanManage(b, p, now, Number(data.slice(10)) || 0); return; }
+    if (data.startsWith('cl:mem:')) { await showClanMember(b, p, data.slice(7), now); return; }
+    if (data.startsWith('cl:inv:')) { await showClanInvite(b, p, data.slice(7).toUpperCase(), now); return; }
+    if (data.startsWith('cl:join:')) { await joinClan(b, p, data.slice(8).toUpperCase(), now); return; }
+    for (const act of ['kick', 'promote', 'demote', 'transfer']) {
+      if (data.startsWith('cl:' + act + 'ok:')) { await clanManageAction(b, p, act, data.slice(act.length + 6), now, true); return; }
+      if (data.startsWith('cl:' + act + ':')) { await clanManageAction(b, p, act, data.slice(act.length + 4), now, false); return; }
+    }
+  }
   return null;
 }
 
@@ -965,7 +1052,14 @@ async function handleText(b, user, rawText, now) {
   const p = await getUser(b, user, now);
   saveUser(b, p);
 
-  // 1. Weekly Boss Raid result code
+  // 0. Clan create/join prompts waiting for typed input
+  if (p.pend) {
+    const isCode = parseRaidCode(text) || parseResultCode(text);
+    if (!isCode) return handleClanPending(b, p, text, now);
+    clearPending(p);
+  }
+  const clanCodeTyped = parseClanCode(text, false);
+  if (clanCodeTyped) return showClanInvite(b, p, clanCodeTyped, now);
   const raidParsed = parseRaidCode(text);
   if (raidParsed) {
     if (raidParsed.error) {
@@ -1001,6 +1095,9 @@ async function handleText(b, user, rawText, now) {
   if (!low || /^(hi|hello|start|menu|home|lobby|你好|大厅|菜单|开始)$/.test(low)) { b.reply(lobbyCard(p, now, false)); return; }
   if (/^(help|规则|帮助|怎么玩|\?)$/.test(low)) { showHelp(b, p); return; }
   if (/^(boss|raid|worldboss|世界boss|团本|讨伐|打boss)$/.test(low)) { await showRaid(b, p, now); return; }
+  if (/^(clan|clans|team|战队|我的战队|公会)$/.test(low)) { await showClanHome(b, p, now); return; }
+  if (/^(clanrank|clan rank|clans rank|战队榜|战队排行|战队排行榜)$/.test(low)) { await showClanRank(b, p, now); return; }
+  if (/^(创建战队|create clan)$/.test(low)) { await startClanCreate(b, p); return; }
   if (/^(rank|ranks|leaderboard|top|season|排行|排行榜|榜单|赛季)$/.test(low)) { await showRank(b, p, now); return; }
   if (/^(daily|每日|每日挑战|今日)$/.test(low)) { await showDaily(b, p, now); return; }
   if (/^(challenge|new|fight|pk|挑战|约战|发起挑战)$/.test(low)) { await createChallenge(b, p, now, ''); return; }
@@ -1022,6 +1119,714 @@ async function handleText(b, user, rawText, now) {
   }));
 }
 
+
+// ---------------------------------------------------------------- clans (战队)
+
+const CLAN_MAX_MEMBERS = 30;
+const CLAN_MAX_DEPUTIES = 2;
+const CLAN_NAME_MIN = 2;
+const CLAN_NAME_MAX = 12;
+const CLAN_TOP_N = 50;
+const CLAN_RIVALRY_WIN = 15;
+const CLAN_RIVALRY_DRAW = 5;
+const CLAN_PUSH_CAP = 20; // per event, gentle
+const CLAN_LEVELS = [0, 300, 800, 1600, 3000, 5000, 8000, 12000, 18000, 25000];
+
+const CLAN_BAD_WORDS = [
+  'fuck', 'shit', 'bitch', 'asshole', 'dick', 'porn', 'nigg', 'cunt', 'slut', 'whore', 'nazi', 'rape',
+  '傻逼', '傻b', '妈的', '操你', '草你', '日你', '狗屎', '混蛋', '贱人', '婊子', '色情', '做爱', '习近平', '法轮',
+];
+const CLAN_RESERVED = [
+  'official', 'admin', 'administrator', 'moderator', 'system', 'tapetape', 'tapeout', 'blonskr', 'staff', 'support', 'gm',
+  '官方', '管理员', '客服', '系统', '版主', '运营',
+];
+
+function clanNameKey(name) {
+  return String(name || '').toLowerCase().replace(/\s+/g, '');
+}
+
+function validateClanName(raw) {
+  const name = String(raw ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  const len = Array.from(name).length;
+  if (len < CLAN_NAME_MIN || len > CLAN_NAME_MAX) return { error: 'len' };
+  if (!/^[\p{L}\p{N} _\-·]+$/u.test(name)) return { error: 'chars' };
+  const key = clanNameKey(name);
+  const flat = key.replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
+  if (CLAN_BAD_WORDS.some((w) => flat.includes(w))) return { error: 'bad' };
+  if (CLAN_RESERVED.some((w) => flat.includes(w))) return { error: 'reserved' };
+  return { name, key };
+}
+
+function validateClanTag(raw) {
+  const tag = String(raw ?? '').toUpperCase().replace(/[\[\]【】\s]/g, '');
+  if (!/^[A-Z0-9]{2,5}$/.test(tag)) return { error: 'format' };
+  const low = tag.toLowerCase();
+  if (CLAN_BAD_WORDS.some((w) => low.includes(w)) || CLAN_RESERVED.some((w) => low === w || (w.length >= 3 && low.includes(w)))) return { error: 'reserved' };
+  return { tag };
+}
+
+function clanLevel(xp) {
+  let lv = 1;
+  for (let i = 0; i < CLAN_LEVELS.length; i++) if ((xp || 0) >= CLAN_LEVELS[i]) lv = i + 1;
+  return lv;
+}
+
+function clanNextXp(xp) {
+  for (const t of CLAN_LEVELS) if ((xp || 0) < t) return t;
+  return null;
+}
+
+async function loadClan(b, id) {
+  if (!id) return null;
+  const c = parseJson(await b.kv.get('k/' + id));
+  if (!c || !c.id) return null;
+  if (!Array.isArray(c.m)) c.m = [];
+  if (typeof c.xp !== 'number') c.xp = 0;
+  if (typeof c.crowns !== 'number') c.crowns = 0;
+  return c;
+}
+
+function saveClan(b, c) {
+  b.kv.put('k/' + c.id, JSON.stringify(c));
+}
+
+// Returns the player's clan, repairing stale membership (e.g. kicked while offline).
+async function clanOf(b, p) {
+  if (!p.cl) return null;
+  const c = await loadClan(b, p.cl);
+  if (!c || !c.m.some((m) => m.id === p.id)) {
+    p.cl = ''; p.ct = ''; p.cr = '';
+    saveUser(b, p);
+    return null;
+  }
+  const me = c.m.find((m) => m.id === p.id);
+  p.ct = c.tag; p.cr = me.r;
+  return c;
+}
+
+function clanRole(c, uid) {
+  const m = c && c.m.find((x) => x.id === uid);
+  return m ? m.r : '';
+}
+
+function roleIcon(r) {
+  return r === 'leader' ? '👑' : r === 'deputy' ? '🛡' : '·';
+}
+
+function roleName(r, zh) {
+  if (r === 'leader') return zh ? '队长' : 'Leader';
+  if (r === 'deputy') return zh ? '副队长' : 'Deputy';
+  return zh ? '队员' : 'Member';
+}
+
+function memberWeekPts(m, wk) {
+  return m.wk === wk ? (m.wp || 0) : 0;
+}
+
+function clanWeekPts(c, wk) {
+  return c.wk === wk ? (c.wp || 0) : 0;
+}
+
+async function clanBoard(b, wk) {
+  return parseJson(await b.kv.get('lb/k/' + wk), []);
+}
+
+async function updateClanBoard(b, c, wk) {
+  const list = await clanBoard(b, wk);
+  const entry = { id: c.id, n: c.name, tag: c.tag, pts: clanWeekPts(c, wk), m: c.m.length };
+  const i = list.findIndex((x) => x.id === c.id);
+  if (entry.pts <= 0) { if (i >= 0) list.splice(i, 1); }
+  else if (i >= 0) list[i] = entry; else list.push(entry);
+  list.sort((x, y) => y.pts - x.pts);
+  b.kv.put('lb/k/' + wk, JSON.stringify(list.slice(0, CLAN_TOP_N)));
+}
+
+async function clanRankOf(b, id, wk) {
+  const list = await clanBoard(b, wk);
+  const i = list.findIndex((x) => x.id === id);
+  return i >= 0 ? i + 1 : 0;
+}
+
+// Clan points mirror members' season points (friend, daily, raid, mission bonus).
+async function addClanPoints(b, p, pts, now) {
+  if (!p || !p.cl || !(pts > 0)) return;
+  const c = await clanOf(b, p);
+  if (!c) return;
+  const wk = weekKey(now);
+  if (c.wk !== wk) { c.wk = wk; c.wp = 0; }
+  c.wp += pts;
+  c.xp += pts;
+  const m = c.m.find((x) => x.id === p.id);
+  if (m) {
+    if (m.wk !== wk) { m.wk = wk; m.wp = 0; }
+    m.wp += pts;
+    m.n = p.n || m.n;
+  }
+  saveClan(b, c);
+  await updateClanBoard(b, c, wk);
+}
+
+async function newClanCode(b) {
+  for (let i = 0; i < 30; i++) {
+    const buf = new Uint32Array(5);
+    crypto.getRandomValues(buf);
+    let s = '';
+    for (let j = 0; j < 5; j++) s += CODE_ALPHABET[buf[j] % CODE_ALPHABET.length];
+    if (!(await b.kv.get('k/' + s))) return s;
+  }
+  return '';
+}
+
+function clanInviteText(c, zh) {
+  return zh
+    ? '邀请好友加入 ' + c.name + ' [' + c.tag + ']：\n把这段话发给好友，好友添加 BLADE CIRCUIT 服务号后发送即可加入：\n\n加入战队 CL-' + c.id + '\n\n战队码：CL-' + c.id
+    : 'Invite friends to ' + c.name + ' [' + c.tag + ']:\nSend them this message. After adding the BLADE CIRCUIT Service Account they send it to join:\n\njoin clan CL-' + c.id + '\n\nClan code: CL-' + c.id;
+}
+
+async function clanTrophies(b, c) {
+  let sum = 0;
+  for (const m of c.m) {
+    const u = parseJson(await b.kv.get('u/' + m.id));
+    sum += u && typeof u.e === 'number' ? u.e : 1000;
+  }
+  return sum;
+}
+
+function clearPending(p) {
+  if (p.pend) { p.pend = ''; p.pdraft = ''; }
+}
+
+async function showClanHome(b, p, now) {
+  const zh = p.lang === 'zh';
+  const c = await clanOf(b, p);
+  if (!c) {
+    b.reply(buildCard({
+      title: zh ? '🛡 战队' : '🛡 Clans',
+      text: zh
+        ? '和好友组成战队，一起赚战队积分、冲每周战队榜、合力讨伐世界Boss！\n' +
+          '· 队员的赛季积分（好友挑战、每日挑战、世界Boss、任务）都会变成战队积分。\n' +
+          '· 和别的战队的成员对战：获胜方战队 +' + CLAN_RIVALRY_WIN + '，平局各 +' + CLAN_RIVALRY_DRAW + '。\n' +
+          '· 每周一 00:00（北京时间）结算，第 1 名战队获得 👑 战队冠军，全员获得称号。\n' +
+          '每个玩家同时只能加入一个战队，每个战队最多 ' + CLAN_MAX_MEMBERS + ' 人。'
+        : 'Team up with friends to earn clan points, climb the weekly clan leaderboard and raid the Boss together!\n' +
+          '· Members\' season points (friend challenges, daily fights, Boss Raid, missions) become clan points.\n' +
+          '· Fights against members of another clan: winner\'s clan +' + CLAN_RIVALRY_WIN + ', draw +' + CLAN_RIVALRY_DRAW + ' each.\n' +
+          '· Every Monday 00:00 (UTC+8) the #1 clan gets the 👑 Clan Champion crown and all its members get a title.\n' +
+          'One clan per player, up to ' + CLAN_MAX_MEMBERS + ' members per clan.',
+      buttons: [
+        [{ label: zh ? '➕ 创建战队' : '➕ Create clan', data: 'cl:create' }, { label: zh ? '🔑 用战队码加入' : '🔑 Join with code', data: 'cl:joincode' }],
+        [{ label: zh ? '🏆 战队排行' : '🏆 Clan ranking', data: 'cl:rank' }, { label: L[p.lang].lobby, data: 'nav:home' }],
+      ],
+    }));
+    return;
+  }
+  const wk = weekKey(now);
+  const lv = clanLevel(c.xp);
+  const next = clanNextXp(c.xp);
+  const rank = await clanRankOf(b, c.id, wk);
+  const trophies = await clanTrophies(b, c);
+  const role = clanRole(c, p.id);
+  const sorted = [...c.m].sort((x, y) => memberWeekPts(y, wk) - memberWeekPts(x, wk) || (x.r === 'leader' ? -1 : y.r === 'leader' ? 1 : 0));
+  const lines = sorted.slice(0, 30).map((m, i) =>
+    (i + 1) + '. ' + roleIcon(m.r) + ' ' + clean(m.n, 18) + (m.id === p.id ? (zh ? '（你）' : ' (you)') : '') + ' — ' + memberWeekPts(m, wk) + (zh ? ' 分' : ' pt'));
+  const last = parseJson(await b.kv.get('meta/lastClan'));
+  const head = [];
+  if (c.crowns > 0) head.push(zh ? '👑 战队冠军 ×' + c.crowns : '👑 Clan Champion ×' + c.crowns);
+  if (last && last.id === c.id) head.push(zh ? '上周冠军战队！' : 'Last week\'s champion clan!');
+  b.reply(buildCard({
+    title: '🛡 ' + c.name + ' [' + c.tag + ']',
+    text: (head.length ? head.join(' ') + '\n' : '') + (zh ? '成员 · 本周贡献\n' : 'Members · weekly contribution\n') + lines.join('\n'),
+    fields: [
+      [zh ? '战队等级' : 'Clan level', 'Lv.' + lv + ' · ' + c.xp + ' XP' + (next ? ' / ' + next : (zh ? '（满级）' : ' (max)'))],
+      [zh ? '本周战队积分' : 'Weekly clan points', String(clanWeekPts(c, wk))],
+      [zh ? '本周排名' : 'Weekly rank', rank ? (zh ? '第 ' + rank + ' 名' : '#' + rank) : (zh ? '未上榜' : 'unranked')],
+      [zh ? '总奖杯（成员ELO总和）' : 'Total trophies (sum of ELO)', String(trophies)],
+      [zh ? '成员' : 'Members', c.m.length + ' / ' + CLAN_MAX_MEMBERS],
+      [zh ? '我的身份' : 'My role', roleName(role, zh)],
+      [zh ? '战队码' : 'Clan code', 'CL-' + c.id],
+    ],
+    buttons: [
+      [{ label: zh ? '📨 邀请好友' : '📨 Invite friends', data: 'cl:invite' }, { label: zh ? '🏆 战队排行' : '🏆 Clan ranking', data: 'cl:rank' }, { label: L[p.lang].raid, data: 'nav:raid' }],
+      [
+        ...(role === 'leader' || role === 'deputy' ? [{ label: zh ? '⚙ 管理成员' : '⚙ Manage members', data: 'cl:manage' }] : []),
+        { label: zh ? '🚪 退出战队' : '🚪 Leave clan', data: 'cl:leave' },
+        { label: L[p.lang].lobby, data: 'nav:home' },
+      ],
+    ],
+  }));
+}
+
+async function showClanRank(b, p, now) {
+  const zh = p.lang === 'zh';
+  await rolloverClanSeason(b, now);
+  const wk = weekKey(now);
+  const list = await clanBoard(b, wk);
+  const medals = ['🥇', '🥈', '🥉'];
+  const lines = [(zh ? '🏆 本周战队榜 ' : '🏆 Weekly clan ranking ') + wk];
+  if (!list.length) lines.push(zh ? '本周还没有战队积分。' : 'No clan points yet this week.');
+  list.slice(0, 10).forEach((x, i) => lines.push((i === 0 ? '👑' : medals[i] || (i + 1) + '.') + ' [' + x.tag + '] ' + x.n + ' — ' + x.pts + (zh ? ' 分 · ' : ' pt · ') + x.m + (zh ? ' 人' : ' members')));
+  const last = parseJson(await b.kv.get('meta/lastClan'));
+  if (last) lines.push('', (zh ? '🎖 上周冠军战队（' + last.wk + '）：' : '🎖 Last week\'s champion clan (' + last.wk + '): ') + '[' + last.tag + '] ' + last.n + ' (' + last.pts + (zh ? ' 分' : ' pt') + ')');
+  if (p.cl) {
+    const r = await clanRankOf(b, p.cl, wk);
+    lines.push((zh ? '你的战队：' : 'Your clan: ') + (r ? (zh ? '第 ' + r + ' 名' : '#' + r) : (zh ? '未上榜' : 'unranked')));
+  }
+  b.reply(buildCard({
+    title: zh ? '🏆 战队排行榜' : '🏆 Clan leaderboard',
+    text: lines.join('\n'),
+    buttons: [[{ label: zh ? '🛡 我的战队' : '🛡 My clan', data: 'nav:clan' }, { label: L[p.lang].rank, data: 'nav:rank' }, { label: L[p.lang].lobby, data: 'nav:home' }]],
+  }));
+}
+
+async function startClanCreate(b, p) {
+  const zh = p.lang === 'zh';
+  if (await clanOf(b, p)) {
+    b.reply(zh ? '你已经在一个战队里了。要创建新战队，请先退出当前战队。' : 'You are already in a clan. Leave it first to create a new one.');
+    return showClanHome(b, p, Date.now());
+  }
+  p.pend = 'cname'; p.pdraft = '';
+  saveUser(b, p);
+  b.reply(buildCard({
+    title: zh ? '➕ 创建战队 · 第 1 步' : '➕ Create clan · step 1',
+    text: zh
+      ? '请直接发送战队名称（' + CLAN_NAME_MIN + '～' + CLAN_NAME_MAX + ' 个字，可用中文、字母、数字）。'
+      : 'Send the clan name (' + CLAN_NAME_MIN + '-' + CLAN_NAME_MAX + ' characters: letters, digits, Chinese).',
+    buttons: [[{ label: L[p.lang].cancel, data: 'cl:cancelpend' }]],
+  }));
+}
+
+async function startClanJoinCode(b, p) {
+  const zh = p.lang === 'zh';
+  p.pend = 'ccode'; p.pdraft = '';
+  saveUser(b, p);
+  b.reply(buildCard({
+    title: zh ? '🔑 加入战队' : '🔑 Join a clan',
+    text: zh ? '请发送战队码，例如：CL-7K4MP' : 'Send the clan code, for example: CL-7K4MP',
+    buttons: [[{ label: L[p.lang].cancel, data: 'cl:cancelpend' }]],
+  }));
+}
+
+async function handleClanPending(b, p, text, now) {
+  const zh = p.lang === 'zh';
+  const low = text.trim().toLowerCase();
+  if (/^(cancel|取消|算了)$/.test(low)) {
+    clearPending(p); saveUser(b, p);
+    b.reply(zh ? '已取消。' : 'Cancelled.');
+    return showClanHome(b, p, now);
+  }
+  if (p.pend === 'cname') {
+    const v = validateClanName(text);
+    if (v.error) {
+      b.reply(clanNameError(v.error, zh));
+      return;
+    }
+    if (await b.kv.get('kn/' + v.key)) {
+      b.reply(zh ? '已经有叫「' + v.name + '」的战队了，请换一个名字。' : 'A clan named "' + v.name + '" already exists. Please pick another name.');
+      return;
+    }
+    p.pdraft = v.name; p.pend = 'ctag';
+    saveUser(b, p);
+    b.reply(buildCard({
+      title: zh ? '➕ 创建战队 · 第 2 步' : '➕ Create clan · step 2',
+      text: zh
+        ? '战队名称：「' + v.name + '」\n请发送战队标签：2～5 个英文字母或数字，例如 TAPE。会显示为 [TAPE]。'
+        : 'Clan name: "' + v.name + '"\nSend the clan tag: 2-5 letters or digits, e.g. TAPE. It shows as [TAPE].',
+      buttons: [[{ label: L[p.lang].cancel, data: 'cl:cancelpend' }]],
+    }));
+    return;
+  }
+  if (p.pend === 'ctag') {
+    const v = validateClanTag(text);
+    if (v.error) {
+      b.reply(v.error === 'format'
+        ? (zh ? '标签需要 2～5 个英文字母或数字，例如 TAPE。请重新发送。' : 'The tag must be 2-5 letters or digits, e.g. TAPE. Please send it again.')
+        : (zh ? '这个标签不可用，请换一个。' : 'That tag is not allowed. Please pick another.'));
+      return;
+    }
+    if (await b.kv.get('kt/' + v.tag)) {
+      b.reply(zh ? '标签 [' + v.tag + '] 已被使用，请换一个。' : 'Tag [' + v.tag + '] is already taken. Please pick another.');
+      return;
+    }
+    const nameCheck = validateClanName(p.pdraft);
+    if (nameCheck.error || (await b.kv.get('kn/' + nameCheck.key))) {
+      clearPending(p); saveUser(b, p);
+      b.reply(zh ? '战队名称已不可用，请重新创建。' : 'That clan name is no longer available. Please start again.');
+      return;
+    }
+    if (await clanOf(b, p)) {
+      clearPending(p); saveUser(b, p);
+      b.reply(zh ? '你已经在一个战队里了。' : 'You are already in a clan.');
+      return;
+    }
+    const id = await newClanCode(b);
+    if (!id) { b.reply(zh ? '暂时无法创建战队，请稍后再试。' : 'Could not create a clan right now, please try again.'); return; }
+    const wk = weekKey(now);
+    const c = { id, name: nameCheck.name, tag: v.tag, leader: p.id, m: [{ id: p.id, n: p.n, r: 'leader', j: now, wk, wp: 0 }], xp: 0, wk, wp: 0, crowns: 0, t0: now };
+    saveClan(b, c);
+    b.kv.put('kn/' + nameCheck.key, id);
+    b.kv.put('kt/' + v.tag, id);
+    p.cl = id; p.ct = v.tag; p.cr = 'leader';
+    clearPending(p);
+    saveUser(b, p);
+    b.reply(zh
+      ? '🎉 战队 ' + c.name + ' [' + c.tag + '] 创建成功！你是队长。战队码：CL-' + c.id
+      : '🎉 Clan ' + c.name + ' [' + c.tag + '] created! You are the leader. Clan code: CL-' + c.id);
+    return showClanHome(b, p, now);
+  }
+  if (p.pend === 'ccode') {
+    const code = parseClanCode(text, true);
+    if (!code) {
+      b.reply(zh ? '战队码格式不对，例如：CL-7K4MP。请重新发送，或点取消。' : 'That clan code looks wrong, e.g. CL-7K4MP. Send it again, or tap Cancel.');
+      return;
+    }
+    clearPending(p); saveUser(b, p);
+    return showClanInvite(b, p, code, now);
+  }
+  clearPending(p); saveUser(b, p);
+}
+
+function clanNameError(err, zh) {
+  if (err === 'len') return zh ? '战队名称需要 ' + CLAN_NAME_MIN + '～' + CLAN_NAME_MAX + ' 个字，请重新发送。' : 'Clan names must be ' + CLAN_NAME_MIN + '-' + CLAN_NAME_MAX + ' characters. Please send it again.';
+  if (err === 'chars') return zh ? '战队名称只能用中文、字母、数字、空格和 - _ ·，请重新发送。' : 'Clan names may only use letters, digits, Chinese, spaces and - _ ·. Please send it again.';
+  if (err === 'bad') return zh ? '这个名称包含不合适的词，请换一个。' : 'That name contains a word that is not allowed. Please pick another.';
+  return zh ? '这个名称容易被误认为官方或管理人员，请换一个。' : 'That name could be mistaken for staff or an official account. Please pick another.';
+}
+
+// "CL-7K4MP", "cl 7k4mp", "加入战队 CL-7K4MP", "join clan CL-7K4MP". Bare 5-char codes only when asked (pending).
+function parseClanCode(text, allowBare) {
+  const s = String(text || '').toUpperCase().trim().replace(/[【】\[\]]/g, '');
+  let m = /^(?:\/?(?:JOIN\s*CLAN|JOIN|加入战队|加入|战队)\s*[:：]?\s*)?CL[\s\-]?([A-Z2-9]{5})$/.exec(s);
+  if (m) return m[1];
+  if (allowBare) {
+    m = /^([A-Z2-9]{5})$/.exec(s);
+    if (m) return m[1];
+  }
+  m = /^(?:JOIN\s*CLAN|加入战队)\s*[:：]?\s*([A-Z2-9]{5})$/.exec(s);
+  if (m) return m[1];
+  return null;
+}
+
+async function showClanInvite(b, p, code, now) {
+  const zh = p.lang === 'zh';
+  const c = await loadClan(b, code);
+  if (!c) {
+    b.reply(zh ? '找不到战队 CL-' + code + '。请检查战队码。' : 'Clan CL-' + code + ' not found. Please check the code.');
+    return;
+  }
+  const mine = await clanOf(b, p);
+  if (mine && mine.id === c.id) return showClanHome(b, p, now);
+  const wk = weekKey(now);
+  b.reply(buildCard({
+    title: (zh ? '📨 战队邀请 · ' : '📨 Clan invite · ') + c.name + ' [' + c.tag + ']',
+    text: mine
+      ? (zh ? '你已经在战队 ' + mine.name + ' [' + mine.tag + '] 里了。要加入这个战队，请先退出当前战队。' : 'You are already in ' + mine.name + ' [' + mine.tag + ']. Leave it first to join this clan.')
+      : (zh ? '要加入这个战队吗？' : 'Do you want to join this clan?'),
+    fields: [
+      [zh ? '战队等级' : 'Clan level', 'Lv.' + clanLevel(c.xp)],
+      [zh ? '成员' : 'Members', c.m.length + ' / ' + CLAN_MAX_MEMBERS],
+      [zh ? '本周积分' : 'Weekly points', String(clanWeekPts(c, wk))],
+    ],
+    buttons: [
+      ...(!mine && c.m.length < CLAN_MAX_MEMBERS ? [[{ label: zh ? '✅ 加入战队' : '✅ Join clan', data: 'cl:join:' + c.id }]] : []),
+      [{ label: zh ? '🛡 战队' : '🛡 Clans', data: 'nav:clan' }, { label: L[p.lang].lobby, data: 'nav:home' }],
+    ],
+  }));
+}
+
+async function joinClan(b, p, code, now) {
+  const zh = p.lang === 'zh';
+  const c = await loadClan(b, code);
+  if (!c) { b.reply(zh ? '找不到战队 CL-' + code + '。' : 'Clan CL-' + code + ' not found.'); return; }
+  const mine = await clanOf(b, p);
+  if (mine) {
+    if (mine.id === c.id) return showClanHome(b, p, now);
+    b.reply(zh ? '你已经在战队 ' + mine.name + ' [' + mine.tag + '] 里了。请先退出，再加入别的战队。' : 'You are already in ' + mine.name + ' [' + mine.tag + ']. Leave it before joining another clan.');
+    return;
+  }
+  if (c.m.length >= CLAN_MAX_MEMBERS) {
+    b.reply(zh ? '战队 ' + c.name + ' 已经满员（' + CLAN_MAX_MEMBERS + ' 人）。' : c.name + ' is full (' + CLAN_MAX_MEMBERS + ' members).');
+    return;
+  }
+  c.m.push({ id: p.id, n: p.n, r: 'member', j: now, wk: weekKey(now), wp: 0 });
+  saveClan(b, c);
+  p.cl = c.id; p.ct = c.tag; p.cr = 'member';
+  saveUser(b, p);
+  await updateClanBoard(b, c, weekKey(now));
+  b.reply(zh ? '🎉 你加入了战队 ' + c.name + ' [' + c.tag + ']！' : '🎉 You joined ' + c.name + ' [' + c.tag + ']!');
+  await showClanHome(b, p, now);
+  const ll = await langOf(b, c.leader);
+  const lz = ll === 'zh';
+  if (c.leader !== p.id) {
+    b.push(c.leader, buildCard({
+      title: lz ? '🛡 ' + p.n + ' 加入了你的战队' : '🛡 ' + p.n + ' joined your clan',
+      text: lz ? c.name + ' [' + c.tag + '] 现在有 ' + c.m.length + ' 名成员。' : c.name + ' [' + c.tag + '] now has ' + c.m.length + ' members.',
+      buttons: [[{ label: lz ? '🛡 我的战队' : '🛡 My clan', data: 'nav:clan' }]],
+    }));
+  }
+}
+
+async function leaveClan(b, p, now, confirmed) {
+  const zh = p.lang === 'zh';
+  const c = await clanOf(b, p);
+  if (!c) { b.reply(zh ? '你还没有加入战队。' : 'You are not in a clan.'); return showClanHome(b, p, now); }
+  if (!confirmed) {
+    b.reply(buildCard({
+      title: zh ? '🚪 退出战队？' : '🚪 Leave clan?',
+      text: zh
+        ? '确定要退出 ' + c.name + ' [' + c.tag + '] 吗？' + (clanRole(c, p.id) === 'leader' ? (c.m.length > 1 ? '你是队长，退出后队长会自动交给副队长或最早加入的成员。' : '你是最后一名成员，退出后战队会解散。') : '')
+        : 'Leave ' + c.name + ' [' + c.tag + ']? ' + (clanRole(c, p.id) === 'leader' ? (c.m.length > 1 ? 'You are the leader: leadership passes to a deputy or the earliest member.' : 'You are the last member, so the clan will be disbanded.') : ''),
+      buttons: [[{ label: zh ? '✅ 确认退出' : '✅ Yes, leave', data: 'cl:leaveok' }, { label: L[p.lang].cancel, data: 'nav:clan' }]],
+    }));
+    return;
+  }
+  const wasLeader = c.leader === p.id;
+  c.m = c.m.filter((m) => m.id !== p.id);
+  p.cl = ''; p.ct = ''; p.cr = '';
+  saveUser(b, p);
+  if (!c.m.length) {
+    b.kv.delete('k/' + c.id);
+    b.kv.delete('kn/' + clanNameKey(c.name));
+    b.kv.delete('kt/' + c.tag);
+    const wk = weekKey(now);
+    const list = (await clanBoard(b, wk)).filter((x) => x.id !== c.id);
+    b.kv.put('lb/k/' + wk, JSON.stringify(list));
+    b.reply(zh ? '你已退出，战队 ' + c.name + ' 已解散。' : 'You left, and ' + c.name + ' was disbanded.');
+    return;
+  }
+  let newLeader = null;
+  if (wasLeader) {
+    newLeader = c.m.find((m) => m.r === 'deputy') || [...c.m].sort((x, y) => (x.j || 0) - (y.j || 0))[0];
+    newLeader.r = 'leader';
+    c.leader = newLeader.id;
+    const u = parseJson(await b.kv.get('u/' + newLeader.id));
+    if (u) { const nu = migrateUser(u, now); nu.cr = 'leader'; saveUser(b, nu); }
+  }
+  saveClan(b, c);
+  await updateClanBoard(b, c, weekKey(now));
+  b.reply(zh ? '你已退出战队 ' + c.name + '。' + (newLeader ? '队长已交给 ' + newLeader.n + '。' : '') : 'You left ' + c.name + '.' + (newLeader ? ' Leadership passed to ' + newLeader.n + '.' : ''));
+  if (newLeader) {
+    const nl = await langOf(b, newLeader.id);
+    const nz = nl === 'zh';
+    b.push(newLeader.id, buildCard({
+      title: nz ? '👑 你成为了 ' + c.name + ' 的队长' : '👑 You are now the leader of ' + c.name,
+      text: nz ? '原队长 ' + p.n + ' 退出了战队，队长已自动交给你。' : 'The previous leader ' + p.n + ' left, so leadership passed to you.',
+      buttons: [[{ label: nz ? '🛡 我的战队' : '🛡 My clan', data: 'nav:clan' }]],
+    }));
+  }
+}
+
+async function showClanManage(b, p, now, page = 0) {
+  const zh = p.lang === 'zh';
+  const c = await clanOf(b, p);
+  if (!c) return showClanHome(b, p, now);
+  const role = clanRole(c, p.id);
+  if (role !== 'leader' && role !== 'deputy') {
+    b.reply(zh ? '只有队长和副队长可以管理成员。' : 'Only the leader and deputies can manage members.');
+    return;
+  }
+  const others = c.m.filter((m) => m.id !== p.id && !(role === 'deputy' && m.r !== 'member'));
+  const per = 6;
+  const pages = Math.max(1, Math.ceil(others.length / per));
+  const pg = Math.min(Math.max(0, page), pages - 1);
+  const slice = others.slice(pg * per, pg * per + per);
+  const rows = [];
+  for (let i = 0; i < slice.length; i += 2) {
+    rows.push(slice.slice(i, i + 2).map((m) => ({ label: (roleIcon(m.r) + ' ' + clean(m.n, 12)).slice(0, 20), data: 'cl:mem:' + m.id })));
+  }
+  const nav = [];
+  if (pages > 1) nav.push({ label: zh ? '➡ 下一页' : '➡ Next page', data: 'cl:manage:' + ((pg + 1) % pages) });
+  nav.push({ label: zh ? '🛡 我的战队' : '🛡 My clan', data: 'nav:clan' });
+  rows.push(nav);
+  b.reply(buildCard({
+    title: zh ? '⚙ 管理成员 · ' + c.name : '⚙ Manage members · ' + c.name,
+    text: slice.length
+      ? (zh ? '点一名成员进行管理。' : 'Tap a member to manage them.') + (pages > 1 ? (zh ? '（第 ' + (pg + 1) + '/' + pages + ' 页）' : ' (page ' + (pg + 1) + '/' + pages + ')') : '') +
+        (role === 'deputy' ? (zh ? '\n副队长只能移出普通队员。' : '\nDeputies can only remove regular members.') : '')
+      : (zh ? '没有可以管理的成员。' : 'No members to manage.'),
+    buttons: rows,
+  }));
+}
+
+async function showClanMember(b, p, uid, now) {
+  const zh = p.lang === 'zh';
+  const c = await clanOf(b, p);
+  if (!c) return showClanHome(b, p, now);
+  const role = clanRole(c, p.id);
+  const m = c.m.find((x) => x.id === uid);
+  if (!m || m.id === p.id || (role !== 'leader' && !(role === 'deputy' && m.r === 'member'))) {
+    b.reply(zh ? '无法管理这名成员。' : 'You cannot manage that member.');
+    return showClanManage(b, p, now);
+  }
+  const deputies = c.m.filter((x) => x.r === 'deputy').length;
+  const actions = [];
+  if (role === 'leader') {
+    if (m.r === 'member' && deputies < CLAN_MAX_DEPUTIES) actions.push({ label: zh ? '🛡 任命副队长' : '🛡 Make deputy', data: 'cl:promote:' + m.id });
+    if (m.r === 'deputy') actions.push({ label: zh ? '⬇ 取消副队长' : '⬇ Remove deputy', data: 'cl:demote:' + m.id });
+  }
+  actions.push({ label: zh ? '🚫 移出战队' : '🚫 Kick', data: 'cl:kick:' + m.id });
+  if (role === 'leader') actions.push({ label: zh ? '👑 转让队长' : '👑 Transfer lead', data: 'cl:transfer:' + m.id });
+  b.reply(buildCard({
+    title: roleIcon(m.r) + ' ' + clean(m.n, 18),
+    fields: [
+      [zh ? '身份' : 'Role', roleName(m.r, zh)],
+      [zh ? '本周贡献' : 'Weekly contribution', String(memberWeekPts(m, weekKey(now)))],
+    ],
+    buttons: [actions, [{ label: zh ? '↩ 返回管理' : '↩ Back', data: 'cl:manage' }]],
+  }));
+}
+
+async function clanManageAction(b, p, action, uid, now, confirmed) {
+  const zh = p.lang === 'zh';
+  const c = await clanOf(b, p);
+  if (!c) return showClanHome(b, p, now);
+  const role = clanRole(c, p.id);
+  const m = c.m.find((x) => x.id === uid);
+  if (!m || m.id === p.id) { b.reply(zh ? '找不到这名成员。' : 'Member not found.'); return showClanManage(b, p, now); }
+  const canKick = role === 'leader' || (role === 'deputy' && m.r === 'member');
+  if (action === 'kick' && !canKick) { b.reply(zh ? '你没有权限移出这名成员。' : 'You do not have permission to remove that member.'); return; }
+  if (action !== 'kick' && role !== 'leader') { b.reply(zh ? '只有队长可以这样做。' : 'Only the leader can do that.'); return; }
+
+  if ((action === 'kick' || action === 'transfer') && !confirmed) {
+    b.reply(buildCard({
+      title: action === 'kick' ? (zh ? '🚫 移出 ' + clean(m.n, 18) + '？' : '🚫 Kick ' + clean(m.n, 18) + '?') : (zh ? '👑 把队长转让给 ' + clean(m.n, 18) + '？' : '👑 Transfer leadership to ' + clean(m.n, 18) + '?'),
+      text: action === 'kick'
+        ? (zh ? '移出后，对方会收到通知。' : 'They will be notified.')
+        : (zh ? '转让后你将成为副队长。' : 'After the transfer you become a deputy.'),
+      buttons: [[{ label: zh ? '✅ 确认' : '✅ Confirm', data: 'cl:' + action + 'ok:' + m.id }, { label: L[p.lang].cancel, data: 'cl:manage' }]],
+    }));
+    return;
+  }
+
+  const u = parseJson(await b.kv.get('u/' + m.id));
+  const mu = u ? migrateUser(u, now) : null;
+  if (action === 'kick') {
+    c.m = c.m.filter((x) => x.id !== m.id);
+    saveClan(b, c);
+    if (mu && mu.cl === c.id) { mu.cl = ''; mu.ct = ''; mu.cr = ''; saveUser(b, mu); }
+    await updateClanBoard(b, c, weekKey(now));
+    b.reply(zh ? '已将 ' + m.n + ' 移出战队。' : m.n + ' was removed from the clan.');
+    const ml = mu && mu.lang === 'en' ? 'en' : 'zh';
+    b.push(m.id, ml === 'zh' ? '你已被移出战队 ' + c.name + ' [' + c.tag + ']。' : 'You were removed from clan ' + c.name + ' [' + c.tag + '].');
+    return showClanManage(b, p, now);
+  }
+  if (action === 'promote') {
+    if (m.r !== 'member') { b.reply(zh ? '这名成员已经是副队长或队长。' : 'That member is already a deputy or the leader.'); return; }
+    if (c.m.filter((x) => x.r === 'deputy').length >= CLAN_MAX_DEPUTIES) { b.reply(zh ? '最多 ' + CLAN_MAX_DEPUTIES + ' 名副队长。' : 'At most ' + CLAN_MAX_DEPUTIES + ' deputies.'); return; }
+    m.r = 'deputy';
+    if (mu) { mu.cr = 'deputy'; saveUser(b, mu); }
+  } else if (action === 'demote') {
+    if (m.r !== 'deputy') { b.reply(zh ? '这名成员不是副队长。' : 'That member is not a deputy.'); return; }
+    m.r = 'member';
+    if (mu) { mu.cr = 'member'; saveUser(b, mu); }
+  } else if (action === 'transfer') {
+    const me = c.m.find((x) => x.id === p.id);
+    m.r = 'leader';
+    c.leader = m.id;
+    const deputies = c.m.filter((x) => x.r === 'deputy').length;
+    me.r = deputies < CLAN_MAX_DEPUTIES ? 'deputy' : 'member';
+    p.cr = me.r;
+    saveUser(b, p);
+    if (mu) { mu.cr = 'leader'; saveUser(b, mu); }
+  }
+  saveClan(b, c);
+  const ml = mu && mu.lang === 'en' ? 'en' : 'zh';
+  if (action === 'promote') {
+    b.reply(zh ? '已任命 ' + m.n + ' 为副队长。' : m.n + ' is now a deputy.');
+    b.push(m.id, ml === 'zh' ? '🛡 你被任命为 ' + c.name + ' 的副队长！' : '🛡 You were promoted to deputy of ' + c.name + '!');
+  } else if (action === 'demote') {
+    b.reply(zh ? '已取消 ' + m.n + ' 的副队长身份。' : m.n + ' is no longer a deputy.');
+  } else if (action === 'transfer') {
+    b.reply(zh ? '已把队长转让给 ' + m.n + '。' : 'Leadership transferred to ' + m.n + '.');
+    b.push(m.id, ml === 'zh' ? '👑 ' + p.n + ' 把 ' + c.name + ' 的队长转让给了你！' : '👑 ' + p.n + ' made you the leader of ' + c.name + '!');
+  }
+  return showClanManage(b, p, now);
+}
+
+async function showClanInviteShare(b, p) {
+  const zh = p.lang === 'zh';
+  const c = await clanOf(b, p);
+  if (!c) return showClanHome(b, p, Date.now());
+  b.reply(clanInviteText(c, zh));
+  b.reply(buildCard({
+    title: zh ? '📨 邀请好友加入战队' : '📨 Invite friends to your clan',
+    text: zh ? '上面那段邀请可以直接复制转发。好友点下面的按钮也能加入。' : 'Copy and forward the invite above. Friends who have this chat can also tap the button below.',
+    buttons: [
+      [{ label: zh ? '✅ 接受战队邀请' : '✅ Accept clan invite', data: 'cl:inv:' + c.id }],
+      [{ label: zh ? '🛡 我的战队' : '🛡 My clan', data: 'nav:clan' }, { label: L[p.lang].lobby, data: 'nav:home' }],
+    ],
+  }));
+}
+
+// Weekly clan rollover: crown the top clan, give its members a title, archive, prune old boards.
+async function rolloverClanSeason(b, now) {
+  const prev = prevWeekKey(now);
+  const last = parseJson(await b.kv.get('meta/lastClan'));
+  if (!last || last.wk < prev) {
+    const list = await clanBoard(b, prev);
+    if (list.length) {
+      const top = list[0];
+      const c = await loadClan(b, top.id);
+      const champ = { wk: prev, id: top.id, n: top.n, tag: top.tag, pts: top.pts, top: list.slice(0, 10) };
+      b.kv.put('meta/lastClan', JSON.stringify(champ));
+      b.kv.put('ka/' + prev, JSON.stringify({ wk: prev, top: list.slice(0, 10) }));
+      if (c) {
+        c.crowns = (c.crowns || 0) + 1;
+        saveClan(b, c);
+        for (const m of c.m) {
+          const u = parseJson(await b.kv.get('u/' + m.id));
+          if (!u) continue;
+          const mu = migrateUser(u, now);
+          grantBadge(mu, 'clanchamp');
+          saveUser(b, mu);
+        }
+      }
+    }
+  }
+  // Keep the current week, last week and the week before; archive keeps the top 10 of older weeks.
+  const keep = new Set([weekKey(now), prev, weekKey(now - 14 * 86400 * 1000)]);
+  for (const { key } of await listAll(b, 'lb/k/')) {
+    if (!keep.has(key.slice(5))) b.kv.delete(key);
+  }
+  const archCutoff = weekKey(now - 56 * 86400 * 1000);
+  for (const { key } of await listAll(b, 'ka/')) {
+    if (key.slice(3) < archCutoff) b.kv.delete(key);
+  }
+}
+
+// Raid: per-clan damage. Credit the player's current clan.
+function raidClanList(raid) {
+  return Object.entries(raid.clans || {})
+    .map(([id, v]) => ({ id, ...v }))
+    .sort((x, y) => y.dmg - x.dmg);
+}
+
+async function creditRaidClan(b, p, raid, dmg) {
+  const c = await clanOf(b, p);
+  if (!c) return null;
+  if (!raid.clans) raid.clans = {};
+  const before = raidClanList(raid).findIndex((x) => x.id === c.id);
+  const e = raid.clans[c.id] || { tag: c.tag, name: c.name, dmg: 0, top3: 0 };
+  e.tag = c.tag; e.name = c.name;
+  e.dmg += dmg;
+  raid.clans[c.id] = e;
+  const after = raidClanList(raid).findIndex((x) => x.id === c.id);
+  const enteredTop3 = after >= 0 && after < 3 && (before < 0 || before >= 3) && !e.top3;
+  if (enteredTop3) e.top3 = 1;
+  return { clan: c, enteredTop3, rank: after + 1 };
+}
+
+async function pushClanMembers(b, c, skipIds, makeMsg) {
+  let sent = 0;
+  for (const m of c.m) {
+    if (skipIds.has(m.id)) continue;
+    if (sent >= CLAN_PUSH_CAP) break;
+    const lang = await langOf(b, m.id);
+    b.push(m.id, makeMsg(lang === 'zh', lang));
+    sent++;
+  }
+  return sent;
+}
+
 // ---------------------------------------------------------------- schedule / cleanup
 
 async function cleanup(b, now) {
@@ -1029,6 +1834,7 @@ async function cleanup(b, now) {
   if (now - last < 3600 * 1000) return;
   b.kv.put('meta/clean', String(now));
   await rolloverSeason(b, now);
+  await rolloverClanSeason(b, now);
   for (const { key, value } of await listAll(b, 'c/')) {
     const c = parseJson(value);
     if (!c) { b.kv.delete(key); continue; }
@@ -1076,4 +1882,4 @@ export default {
   },
 };
 
-export const _internal = { FIGHTERS, migrateUser };
+export const _internal = { FIGHTERS, migrateUser, validateClanName, validateClanTag, parseClanCode };

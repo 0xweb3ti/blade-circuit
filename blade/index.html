@@ -2355,6 +2355,7 @@ function drawOverScreen() {
  ctx.restore();
   artText(zh ? "胜利！" : "VICTORY", 75, 230, 13, "#ffd000", "center", 110);
   artText(zh ? wF.c.zh : wF.c.name, 344, 43, 23, won ? "#29d4ff" : "#ffb36b", "center", 238);
+  if (window.BLADE_CLAN && won) artText("🛡 [" + window.BLADE_CLAN + "]", 344, 79, 10, "#ffd000", "center", 200);
   artText(T.wins, 344, 63, 12, "#ffffff", "center", 238);
   artText(md === "raid" ? (raidDmg + " DMG") : (p1Wins + "  -  " + p2Wins), 344, 96, 22, md === "raid" ? "#ff7c98" : "#ffffff");
   artText((zh ? "最高连击 " : "MAX COMBO ") + matchMaxCombo + "  ·  " + (zh ? "伤害 " : "DMG ") + matchDmgDealt, 344, 164, 8, "#8be9ff", "center", 220);
@@ -2742,7 +2743,7 @@ focusGame();
 //   ?r=YYYYWww&f=..&s=..     (TapeTape weekly community Boss Raid)
 //   ?bs=SCORE&f=..&s=..&by=..&mc=..&t=.. ("Beat My Score" viral share link)
 (function tapeLobbyBridge() {
-  const LOBBY = { active: false, kind: "", key: "", code: "", opp: -1, seed: 0, vs: "", day: "", week: "", target: null, reported: "" };
+  const LOBBY = { active: false, kind: "", key: "", code: "", opp: -1, seed: 0, vs: "", day: "", week: "", target: null, reported: "", clan: "" };
   window.BLADE_LOBBY = LOBBY;
   const fnv = (str) => { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; };
   const B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -2784,6 +2785,10 @@ focusGame();
     };
   }
   LOBBY.vs = String(q.get("vs") || "").replace(/[\r\n\t<>]/g, " ").trim().slice(0, 18);
+  // Clan tag from the TapeTape bot (&cl=TAG): 2-5 letters/digits, shown as [TAG].
+  const clRaw = String(q.get("cl") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  LOBBY.clan = clRaw.length >= 2 && clRaw.length <= 5 ? clRaw : "";
+  window.BLADE_CLAN = LOBBY.clan;
 
   if (LOBBY.active) {
     if (LOBBY.kind === "raid") { mode = "raid"; p2Pick = LOBBY.opp; lang = "zh"; }
@@ -2913,6 +2918,11 @@ focusGame();
     // Header Branding
     g.fillStyle = "#ffffff"; g.font = "900 26px ui-monospace,monospace"; g.textAlign = "left";
     g.fillText("BLADE CIRCUIT · 像素格斗", 34, 48);
+    if (LOBBY.clan) {
+      const bw = g.measureText("BLADE CIRCUIT · 像素格斗").width;
+      g.fillStyle = "#ffd000"; g.font = "900 22px ui-monospace,monospace"; g.textAlign = "left";
+      g.fillText("[" + LOBBY.clan + "]", 34 + bw + 18, 48);
+    }
     g.fillStyle = meta.badgeCol; g.font = "800 18px ui-monospace,monospace"; g.textAlign = "right";
     g.fillText(meta.modeTag, 866, 46);
 
@@ -2938,6 +2948,7 @@ focusGame();
     g.fillText("LV." + lv + " · " + progTitle(lv, isZh), 34, 346);
     g.fillStyle = "#9aa6c4"; g.font = "600 15px ui-monospace,monospace";
     g.fillText("VS " + (isZh ? opp.zh : opp.name), 34, 372);
+
 
     // Right side Hero Result
     g.fillStyle = meta.won ? "#ffd000" : "#ff8c9e";
@@ -2994,6 +3005,11 @@ focusGame();
       o.fillText("BLADE CIRCUIT", 228, 65);
       o.fillStyle = "#8be9ff"; o.font = "800 22px ui-monospace,monospace";
       o.fillText("像素格斗", 228, 98);
+      if (LOBBY.clan) {
+        const zx = 228 + o.measureText("像素格斗").width + 16;
+        o.fillStyle = "#ffd000"; o.font = "900 22px ui-monospace,monospace";
+        o.fillText("[" + LOBBY.clan + "]", zx, 98);
+      }
       o.fillStyle = meta.badgeCol; o.font = "800 18px ui-monospace,monospace"; o.textAlign = "right";
       o.fillText(meta.modeTag, 866, 80);
       const edge = o.createLinearGradient(0, 0, 900, 0);

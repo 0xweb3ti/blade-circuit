@@ -42,6 +42,26 @@ A social pixel fighting **TapeTape Service Account** + standalone 60FPS 2D fight
 
 ---
 
+## 🛡 v2.2 战队 / Clans (v2.2)
+
+- **创建 / 加入**：大厅点 **🛡 战队** → ➕ 创建战队（名称 2～12 字，标签 2～5 位字母或数字，显示为 [TAPE]），或 🔑 用战队码加入。队长可点 📨 邀请好友 生成可转发的邀请文字和「✅ 接受战队邀请」按钮。每人只能加入一个战队，每队最多 30 人。
+- **管理**：队长可任命/取消副队长（最多 2 名）、移出成员、转让队长；副队长可移出普通队员；成员可退出。队长退出时自动交给副队长或最早加入的成员，最后一人退出则解散。
+- **战队页**：成员与本周贡献、战队等级/XP、本周积分与排名、总奖杯（成员 ELO 之和）、身份与战队码。
+- **战队积分**：成员获得的赛季积分（好友挑战、每日挑战、世界Boss、任务奖励）同步计入战队；不同战队成员之间的好友挑战，获胜方战队额外 +15，平局各 +5。
+- **每周战队榜**：每周一 00:00（北京时间）结算，第 1 名战队获得 👑，全员获得「🛡战队冠军」称号；旧榜归档并定期清理。
+- **世界Boss**：Boss 页面显示「🛡 战队贡献榜」；战队首次进入前三、或 Boss 被击杀时，向战队成员发送一次温和提醒（有数量上限，不重复打扰）。
+- **游戏内**：机器人发出的游戏链接带上 `&cl=标签`，胜利结算画面和分享卡片会显示 [标签]。
+- 名称和标签会过滤不雅词和冒充官方/管理员的名称；老玩家数据自动兼容。
+
+- **Create / join**: tap **🛡 Clan** in the lobby → ➕ Create clan (name 2-12 chars, tag 2-5 letters/digits shown as [TAPE]) or 🔑 Join with a clan code. Leaders can tap 📨 Invite to get shareable invite text plus an accept button. One clan per player, max 30 members.
+- **Manage**: the leader can promote/demote deputies (max 2), kick, and transfer leadership; deputies can remove regular members; anyone can leave. If the leader leaves, leadership passes to a deputy or the earliest member; the clan disbands when the last member leaves.
+- **Clan page**: members with weekly contribution, clan level/XP, weekly points and rank, total trophies (sum of members' ELO), role and clan code.
+- **Clan points**: members' season points (friend challenges, daily fights, Boss Raid, mission bonus) also count for the clan; friend challenges between members of different clans give the winner's clan +15, or +5 each on a draw.
+- **Weekly clan leaderboard**: settles Monday 00:00 (UTC+8); the #1 clan gets a 👑 and all its members get the 🛡 Clan Champion title; old boards are archived and pruned.
+- **Boss Raid**: the raid page lists 🛡 clan contributors; clan members get one gentle push when their clan first enters the top 3 or when the boss falls (capped, no duplicates).
+- **In game**: bot game links carry `&cl=TAG`, and the victory screen and share card show [TAG].
+- Names/tags are filtered for profanity and impersonation; existing player data is migrated automatically.
+
 ## 🎮 操作说明 / Controls
 - **Mobile / 手机端**: 屏幕左下方向键（支持滑动）+ 右下 轻击 / 重击 / 特技 / 超必杀
 - **1P Keyboard**: 方向键移动（双击 / Shift 冲刺）· ↑ 跳跃 · ↓ 防御 · `J/Z` 轻击 · `K/X` 重击 · `L/C` 特技 · `U/Space/V` 超必杀（支持 WASD）
