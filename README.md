@@ -1,3 +1,5 @@
+<p align="center"><img src="blade/logo.png" alt="BLADE CIRCUIT · 像素格斗" width="320"></p>
+
 # BLADE CIRCUIT · 像素格斗 (TapeTape Service Account + DeWEB Game)
 
 面向 **TapeTape**（TapeOut 广场）打造的社交像素格斗服务号与单文件 60FPS 像素格斗游戏，收录 **27 位 TapeOut 社区 Q 版像素角色**。

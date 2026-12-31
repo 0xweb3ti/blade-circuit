@@ -4,6 +4,23 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>BLADE CIRCUIT · 像素格斗 (27 Chibi Fighters)</title>
+<meta name="description" content="BLADE CIRCUIT · 像素格斗 — 27 位 TapeOut 社区角色的社交像素格斗游戏。Social pixel fighting game with 27 community fighters.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BLADE CIRCUIT · 像素格斗">
+<meta property="og:title" content="BLADE CIRCUIT · 像素格斗">
+<meta property="og:description" content="27 位 TapeOut 社区角色激战！挑战好友、每日挑战、全服世界Boss。Play, beat your friends' scores, and join the community Boss Raid.">
+<meta property="og:url" content="https://0xweb3ti.github.io/blade-circuit/blade/">
+<meta property="og:image" content="https://0xweb3ti.github.io/blade-circuit/blade/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BLADE CIRCUIT · 像素格斗 logo: orange pixel lettering over crossed cyan-circuit katanas">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="BLADE CIRCUIT · 像素格斗">
+<meta name="twitter:description" content="27 位 TapeOut 社区角色激战！挑战好友、每日挑战、全服世界Boss。Play, beat your friends' scores, and join the community Boss Raid.">
+<meta name="twitter:image" content="https://0xweb3ti.github.io/blade-circuit/blade/og.png">
+<link rel="icon" type="image/png" sizes="48x48" href="favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 html,body{width:100%;min-height:100%;min-height:100dvh;background:#090b12;color:#e8ecf8;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;overflow-x:hidden;overscroll-behavior:none;touch-action:manipulation}
@@ -91,12 +108,44 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;image-rendering:pi
   .legend,.prog-drawer,.target-banner{display:none!important}
   .viral-panel.open{position:fixed;inset:calc(36px + env(safe-area-inset-top)) 12px calc(8px + env(safe-area-inset-bottom)) 12px;z-index:40;overflow-y:auto}
 }
+/* Brand logo. The text title remains until the image has loaded, and returns if it fails. */
+.brand-logo{display:none;flex:none;line-height:0;border-radius:6px;overflow:hidden;background:#000}
+.brand-logo img{display:block;width:108px;height:80px;object-fit:contain;background:#000;-webkit-user-drag:none}
+.brand.has-logo .brand-logo{display:block}
+.brand.has-logo .dot,.brand.has-logo #uiTitle{display:none}
+.brand .logo-zh{display:none;font-size:16px;font-weight:800;letter-spacing:.08em;color:#e8ecf8}
+.brand.has-logo .logo-zh{display:inline}
+@media(max-width:680px){
+ .brand-logo img{width:108px;height:80px}
+ .topbar{padding:5px 7px}
+}
+@media(orientation:landscape) and (max-height:520px){
+.topbar{flex-wrap:nowrap;gap:4px;padding:2px 6px}
+ .wrap{padding-top:calc(58px + env(safe-area-inset-top));padding-bottom:env(safe-area-inset-bottom)}
+ .stage-box{height:100%;height:calc(100dvh - 58px - env(safe-area-inset-top) - env(safe-area-inset-bottom));width:auto;max-width:100vw;flex:none}
+ .stage-box canvas{height:100%;width:auto;max-width:100vw}
+ .viral-panel.open{top:calc(56px + env(safe-area-inset-top))}
+ .brand{flex:none;gap:4px}
+ .brand-logo img{width:62px;height:46px}
+ .brand.has-logo .logo-zh{font-size:11px;letter-spacing:0}
+ .bar-btns{flex-wrap:nowrap;justify-content:flex-end;overflow-x:auto;min-width:0;scrollbar-width:none;gap:3px}
+ .bar-btns .btn{flex:none;padding:4px 5px;font-size:10px}
+}
+@media(orientation:landscape) and (max-height:520px) and (max-width:680px){
+ .bar-btns{width:auto}
+ .bar-btns .btn{padding:4px 5px}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="topbar">
-    <div class="brand">
+    <div class="brand" id="uiBrand">
+      <picture class="brand-logo" id="uiLogoPic">
+        <source media="(max-width: 680px), (orientation: landscape) and (max-height: 520px)" srcset="logo-small.png" width="240" height="177">
+        <img id="uiLogo" src="logo.png" width="480" height="355" alt="BLADE CIRCUIT · 像素格斗" draggable="false" decoding="async">
+      </picture>
+      <span class="logo-zh" aria-hidden="true">像素格斗</span>
       <span class="dot"></span>
       <span id="uiTitle">BLADE CIRCUIT · 像素格斗</span>
       <span class="sub" id="uiSub">27 CHIBI FIGHTERS · DeWEB 60FPS</span>
@@ -142,6 +191,20 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;image-rendering:pi
 (() => {
 "use strict";
 const W = 480, H = 270, FLOOR = 228, GRAV = 0.56;
+const brandLogo = document.getElementById("uiLogo");
+let brandLogoFailed = false;
+function brandLogoReady() {
+  return !brandLogoFailed && !!brandLogo && brandLogo.complete && brandLogo.naturalWidth > 0;
+}
+function syncBrandLogo() {
+  const ok = brandLogoReady();
+  document.getElementById("uiBrand").classList.toggle("has-logo", ok);
+  if (ok && typeof window.onBrandLogoLoaded === "function") window.onBrandLogoLoaded();
+}
+brandLogo.addEventListener("load", () => { brandLogoFailed = false; syncBrandLogo(); });
+brandLogo.addEventListener("error", () => { brandLogoFailed = true; syncBrandLogo(); });
+syncBrandLogo();
+
 const cv = document.getElementById("cv");
 const ctx = cv.getContext("2d");
 ctx.imageSmoothingEnabled = false;
@@ -2916,6 +2979,29 @@ focusGame();
     g.fillStyle = "#8be9ff"; g.font = "700 15px ui-monospace,monospace";
     g.fillText("0xweb3ti.github.io/blade-circuit/blade/", 52, 483);
     void prevCtx;
+    if (brandLogoReady() && location.protocol !== "file:") {
+      const out = document.createElement("canvas");
+      out.width = 900; out.height = 590;
+      const o = out.getContext("2d");
+      o.fillStyle = "#000"; o.fillRect(0, 0, 900, 142);
+      // Copy the match details, keeping the original layout below the new branded header.
+      o.drawImage(sc, 0, 68, 900, 452, 0, 138, 900, 452);
+      o.imageSmoothingEnabled = true;
+      o.imageSmoothingQuality = "high";
+      const lh = 124, lw = Math.round(lh * brandLogo.naturalWidth / brandLogo.naturalHeight);
+      o.drawImage(brandLogo, 34, 10, lw, lh);
+      o.textAlign = "left"; o.fillStyle = "#ffffff"; o.font = "900 27px ui-monospace,monospace";
+      o.fillText("BLADE CIRCUIT", 228, 65);
+      o.fillStyle = "#8be9ff"; o.font = "800 22px ui-monospace,monospace";
+      o.fillText("像素格斗", 228, 98);
+      o.fillStyle = meta.badgeCol; o.font = "800 18px ui-monospace,monospace"; o.textAlign = "right";
+      o.fillText(meta.modeTag, 866, 80);
+      const edge = o.createLinearGradient(0, 0, 900, 0);
+      edge.addColorStop(0, "#29d4ff"); edge.addColorStop(0.5, "#ff7a1a"); edge.addColorStop(1, "#ffd000");
+      o.fillStyle = edge; o.fillRect(0, 0, 900, 6);
+      out.dataset.logo = "1";
+      return out;
+    }
     return sc;
   }
 
@@ -2991,13 +3077,14 @@ focusGame();
       ? (isZh ? "60秒全服Boss输出" : "60s Boss Raid Output")
       : ((isZh ? "比分 " : "SCORE ") + p1Wins + " - " + p2Wins + (matchPerfect ? " · PERFECT!" : ""));
 
-    const cardCanvas = generateShareCard({
+    const cardMeta = {
       won: mode === "raid" ? raidDmg > 0 : won,
       modeTag,
       badgeCol: mode === "raid" ? "#ff7c98" : "#ffd000",
       heroText, subHero, scoreVal, xpGain, code,
-    });
-    const dataUrl = cardCanvas.toDataURL("image/png");
+    };
+    let cardCanvas = generateShareCard(cardMeta);
+    let dataUrl = cardCanvas.toDataURL("image/png");
     const beatUrl = buildBeatLink(scoreVal);
 
     const vp = document.getElementById("viralPanel");
@@ -3014,6 +3101,17 @@ focusGame();
       '</div>';
 
     vp.querySelector("#vpImg").src = dataUrl;
+    // If the logo finishes loading after the match ended, upgrade this card in place.
+    window.onBrandLogoLoaded = () => {
+      if (screen !== "over" || !vp.classList.contains("open") || cardCanvas.dataset.logo === "1") return;
+      try {
+        const next = generateShareCard(cardMeta);
+        const nextUrl = next.toDataURL("image/png");
+        cardCanvas = next; dataUrl = nextUrl;
+        const img = vp.querySelector("#vpImg");
+        if (img) img.src = dataUrl;
+      } catch { /* Keep the existing text-branded card. */ }
+    };
     if (code) {
       vp.querySelector("#vpCode").textContent = code;
       vp.querySelector("#vpCopyCode").onclick = () => copyText(code, isZh ? "结果码已复制，快发给 TapeTape 服务号！" : "Code copied! Paste it to the TapeTape bot.");
