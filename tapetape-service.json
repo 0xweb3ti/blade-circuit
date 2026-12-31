@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "runtime": 1,
+  "name": "BLADE CIRCUIT · 像素格斗",
+  "about": "社交像素格斗：用挑战码约好友对战，比每日挑战，冲排行榜，结果自动私聊通知对手。▶ 开始游戏打开 27 位社区角色的 BLADE CIRCUIT。Social pixel fighting with friend challenges, daily fights, rankings and result alerts.",
+  "entry": "bot.js",
+  "push": true,
+  "icon": "icon.png"
+}
