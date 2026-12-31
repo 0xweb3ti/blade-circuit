@@ -78,6 +78,35 @@ A social pixel fighting **TapeTape Service Account** + standalone 60FPS 2D fight
 - **Gamepad**: standard mapping (left stick/D-pad move, A/X Light, B Heavy, Y Special, RB/RT Super) with a connected toast.
 - Desktop layout and default key bindings are unchanged.
 
+## ⚔ v2.4 军械库与 BEM / Armory & BEM (v2.4)
+
+- **BEM 游戏积分 / In-game BEM points**：通过对战获得，仅限游戏内使用，非链上代币。Earned by playing, stored on the device with your progress (with the in-memory fallback), never purchasable.
+  - 胜利 +24 · 完成对局 +8 · 连击每多 1 击 +2（最多 +12）· 完胜 +8 · Boss 伤害每 15 点 +1（最多 +30）
+  - 每完成一项每日任务 +10 · 每日连登 +4 × 天数（最多 5 天）· 新成就每个 +15 · 升级 +25 · 每个角色首次获胜 +12
+  - 老存档首次升级时按以往战绩获得最多 150 BEM 欢迎奖励。
+- **⚔ 军械库 / Armory**：顶栏按钮打开商店与背包。14 件像素武器，分普通 / 稀有 / 史诗 / 传说，部分需要等级或角色熟练度解锁。购买需二次确认，新武器带 NEW 标记。
+- **装备 / Equip**：装备对所有角色生效，可随时卸下。战斗中武器会出现在角色手中，并带有武器颜色的挥砍轨迹与命中火花。
+- **平衡 / Balance**：武器效果是互换取舍（例如攻击距离 +22% 但移速 -10%），只在闯关、单人对战和双人同屏生效。好友挑战 (?c)、每日挑战 (?d)、世界Boss (?r) 和挑战分数链接 (?bs) 中为**公平模式 · 武器仅外观**，结果码格式不变。
+- **分享卡片 / Share card**：显示已装备的武器和本场获得的 BEM。
+- BEM 图标为金色大理石球上的 TapeOut 迷宫 T，由内嵌像素数据绘制；所有位置都通过 drawBemIcon() 绘制，之后可只改这一个函数换成正式 logo。
+
+| 武器 Weapon | 等级 Tier | 价格 BEM | 效果 Effect | 解锁 Unlock |
+|---|---|---|---|---|
+| 电路短刃 Circuit Dagger | 普通 Common | 120 | 移速 +8% · 攻击距离 -10% | – |
+| 像素拳套 Pixel Knuckles | 普通 Common | 150 | 轻击伤害 +15% · 重击伤害 -12% | – |
+| 数据短矛 Data Spear | 普通 Common | 190 | 攻击距离 +18% · 移速 -8% | – |
+| 电路武士刀 Circuit Katana | 稀有 Rare | 360 | 攻击距离 +22% · 移速 -10% | LV.2 |
+| 霓虹双节棍 Neon Nunchaku | 稀有 Rare | 420 | 轻击伤害 +18% · 特技伤害 -15% | – |
+| 磁带链锤 Tape Reel Flail | 稀有 Rare | 500 | 重击伤害 +20% · 轻击伤害 -15% | LV.3 |
+| OKB 重锤 OKB Hammer | 稀有 Rare | 560 | 重击伤害 +25% · 移速 -12% | LV.4 |
+| 等离子拳套 Plasma Gauntlets | 史诗 Epic | 900 | 特技命中吸血 18% · 轻击伤害 -12% | LV.5 |
+| 龙焰刃 Dragon Blade | 史诗 Epic | 1050 | 能量获取 +25% · 重击伤害 -10% | 用塔姆吉德获胜 1 次 |
+| 量子手里剑 Quantum Shuriken | 史诗 Epic | 1200 | 特技伤害 +18% · 轻击伤害 -10% | LV.6 |
+| 全息长枪 Holo Lance | 史诗 Epic | 1350 | 攻击距离 +30% · 移速 -15% | LV.7 |
+| 创世磁带刃 Genesis Tape Blade | 传说 Legendary | 2200 | 能量获取 +35% · 轻击伤害 -12% | LV.8 |
+| 超频龙牙 Overclock Dragon Fang | 传说 Legendary | 2500 | 重击伤害 +28% · 移速 -14% · 攻击距离 +8% | LV.9 |
+| 像素王冠刃 Pixel Crown Saber | 传说 Legendary | 2800 | 超必杀伤害 +20% · 重击伤害 -10% · 轻击伤害 -5% | LV.10 |
+
 ## 🎮 操作说明 / Controls
 - **Mobile / 手机端**: 屏幕左下方向键（支持滑动）+ 右下 轻击 / 重击 / 特技 / 超必杀
 - **1P Keyboard**: 方向键移动（双击 / Shift 冲刺）· ↑ 跳跃 · ↓ 防御 · `J/Z` 轻击 · `K/X` 重击 · `L/C` 特技 · `U/Space/V` 超必杀（支持 WASD）
@@ -93,6 +122,9 @@ node tests/run.mjs
 
 # 运行交互演示（含好友挑战、排行、再战与世界Boss）/ Run interactive demo
 node try.mjs --demo
+
+# 军械库与 BEM 测试（需要 playwright-core 与 Chrome）/ Armory & BEM tests (needs playwright-core and Chrome)
+node tests/weapons.mjs
 ```
 
 ## 🔗 链接 / Links

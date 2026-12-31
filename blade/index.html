@@ -269,6 +269,66 @@ html.bc-m.bc-reshare .topbar .brand{display:none}
 html.bc-m .bar-btns .btn{min-width:max-content}
 .bc-lefty .bc-ab[data-k="light"]{left:auto;right:0}
 .bc-lefty .bc-ab[data-k="heavy"]{right:auto;left:0}
+
+/* ===== v2.4 armory ===== */
+.bem{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.bem-ico{width:12px;height:12px;image-rendering:pixelated;display:inline-block;vertical-align:-1px}
+.btn.bem-bal{border-color:#c9922a;color:#ffe28a;padding:4px 7px}
+.btn.arm-btn{border-color:#ffb32c;color:#ffe28a;position:relative}
+.arm-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff3b5c;box-shadow:0 0 6px #ff3b5c;vertical-align:middle}
+.arm-panel{display:none;position:fixed;inset:0;z-index:118;background:rgba(4,6,12,.74);align-items:center;justify-content:center;padding:12px}
+.arm-panel.open{display:flex}
+.arm-box{background:#111524;border:1.5px solid #c9922a;border-radius:14px;width:100%;max-width:820px;max-height:92vh;display:flex;flex-direction:column;padding:10px 12px;font-size:12px;box-shadow:0 18px 50px rgba(0,0,0,.7);min-height:0}
+.arm-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.arm-head b{font-size:15px;color:#ffb32c}
+.arm-tabs{display:flex;gap:4px}
+.arm-tab{background:#1a2036;color:#e8ecf8;border:1px solid #303a5c;border-radius:7px;padding:6px 10px;font:700 12px/1 inherit;cursor:pointer;position:relative}
+.arm-tab.on{background:#ff7a1a;color:#090b12;border-color:#ff9d4d}
+.arm-balance{margin-left:auto;color:#ffe28a;font-weight:800}
+.arm-close{background:#1a2036;color:#e8ecf8;border:1px solid #303a5c;border-radius:7px;padding:6px 9px;font:700 12px/1 inherit;cursor:pointer}
+.arm-note{color:#8e9ab8;font-size:11px;margin:5px 0 6px;line-height:1.4}
+.arm-fair{color:#8be9ff}
+.arm-body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;min-height:0;flex:1}
+.arm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;overflow-y:auto;-webkit-overflow-scrolling:touch;align-content:start;padding:2px}
+.arm-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;background:#0b0f1d;border:1.5px solid #2a3456;border-top:3px solid var(--tc);border-radius:9px;padding:6px 4px 5px;color:#e8ecf8;font:700 11px/1.2 inherit;cursor:pointer;min-height:104px}
+.arm-card.sel{border-color:var(--tc);box-shadow:0 0 0 1px var(--tc),0 0 12px rgba(255,179,44,.25)}
+.arm-spr{width:48px;height:48px;image-rendering:pixelated}
+.arm-card > *{flex-shrink:0}
+.arm-nm{text-align:center;max-width:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;line-height:1.15;font-size:10px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.arm-pr{color:#ffe28a;font-size:11px}
+.arm-card.owned .arm-pr{color:#7d8bb0}
+.arm-new{position:absolute;top:3px;left:3px;background:#ff3b5c;color:#fff;font-size:9px;padding:1px 4px;border-radius:4px}
+.arm-eq{position:absolute;top:3px;right:4px;color:#7dffb0;font-weight:900}
+.arm-lock{position:absolute;top:3px;right:4px;font-size:10px}
+.arm-detail{background:#0b0f1d;border:1px solid #242f4f;border-radius:10px;padding:10px;display:flex;gap:10px;align-items:flex-start;min-width:0}
+.arm-detail.empty{color:#8e9ab8;align-items:center;justify-content:center}
+.arm-prev{flex:none;width:96px;height:96px;border:2px solid var(--tc);border-radius:10px;background:radial-gradient(circle,#1b2340,#0a0d1a);display:flex;align-items:center;justify-content:center}
+.arm-prev img{width:84px;height:84px;image-rendering:pixelated}
+.arm-info{min-width:0;flex:1;line-height:1.5}
+.arm-title{font-size:15px;font-weight:900}
+.arm-tier{font-size:11px;margin-left:4px}
+.arm-sub{color:#8e9ab8;font-size:11px}
+.arm-fx{color:#dbe4f7;margin-top:3px}
+.arm-price{color:#ffe28a;margin-top:3px}
+.arm-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.arm-act{background:#1a2036;color:#e8ecf8;border:1px solid #3a4770;border-radius:8px;padding:9px 12px;font:800 12px/1 inherit;cursor:pointer;min-height:36px}
+.arm-act.buy{background:linear-gradient(90deg,#ff7a1a,#ffb32c);color:#090b12;border:0}
+.arm-act.locked{opacity:.7;cursor:default}
+.arm-equipped{color:#7dffb0;font-weight:800}
+.arm-foot{color:#8e9ab8;font-size:11px;margin-top:6px}
+.arm-empty{color:#8e9ab8;padding:12px}
+.arm-fair-hud{position:absolute;z-index:27;left:50%;transform:translateX(-50%);bottom:calc(var(--bc-sb,0px) + 4px);font:700 10px/1.2 ui-monospace,monospace;color:#bfefff;background:rgba(8,12,24,.7);border:1px solid rgba(41,212,255,.5);border-radius:99px;padding:2px 8px;pointer-events:none;white-space:nowrap}
+.bem-lg .bem-ico{width:26px;height:26px}
+.vp-bem{display:inline-flex;align-items:center;gap:4px;color:#ffe28a;font-weight:800}
+html.bc-m .arm-panel{position:absolute;left:0;top:0;width:100%;height:100%;padding:calc(var(--bc-st,0px) + 5px) calc(var(--bc-sr,0px) + 8px) calc(var(--bc-sb,0px) + 5px) calc(var(--bc-sl,0px) + 8px)}
+html.bc-m .arm-box{max-height:100%;height:100%}
+html.bc-m .arm-grid{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}
+html.bc-m .arm-card{min-height:100px}
+html.bc-m .arm-spr{width:40px;height:40px}
+html.bc-m .arm-prev{width:72px;height:72px}
+html.bc-m .arm-prev img{width:64px;height:64px}
+html.bc-m .btn.bem-bal{padding:5px 6px}
+@media(max-width:620px){.arm-body{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.arm-grid{max-height:46vh}}
 </style>
 </head>
 <body>
@@ -572,6 +632,311 @@ function loadProg() {
 }
 let PROG = loadProg();
 function saveProg() { safeSet(PROG_KEY, JSON.stringify(PROG)); }
+
+// ===== v2.4: BEM points, 军械库 / Armory shop, inventory, weapons =====
+// Approved BEM marble art (/workspace/bem-logo/bem-marble.jpg), cut out from its black background,
+// downscaled and quantized to a 24-colour palette. '.' = transparent.
+const BEM_PAL = ["#fdf7ce","#fde36f","#fcda57","#fbd240","#f7c937","#f7c42a","#f0bb22","#e8b119","#e0ab1b","#d8a012","#cb930d","#c08809","#b67f06","#ae7a05","#a47104","#9b6a03","#976603","#8e6103","#865b02","#805702","#785102","#704b03","#694702","#604102"];
+const BEM_SPRITES = {
+  16: "......4689..........0012467b......8009bccdfech....10112456679b...618a23456689bf..12a223df6779am.93b334degf79aadmab4cddeehg7jjlcladd5eefghh89klnlciffgeggii9llmhk.jhhhghijiabmmn..jb99hijakacfhe...jbjjjakamdg8....hgnlbbccdf9f......mgefffmb..........nnnm......",
+  32: ".............4aaaa6.......................2833255669c8..................51000122366777be..............21000022223565677ada...........240001222245555577aadb.........13000289abcccdddfgfgggdb.......a710011112344566666789iafh......710102bdccefhigffhiii9jbbh.....240110a82223444566668h9iiieb....910211aa2234544666678i9iabcj...9602222abcccdd44ffgghhj9jebcgf..3412222222333d45f66777899jalnd..933bbbbcccde4e56f6fgiiijkkamdm.ga33b3333344e4e56g6g77899aabmdmk3a4bbecdcdd4e4e66g7g7njjjkknlcmc4a653cc444d5e5g66h7g7j99abbbbclc5beeddd5i5e5f5g66h7h7j9knmnnnnmc6c976555e5e6f6g66h7h8kabkkljemkcidihghb8g6f6g6g67i8i9kaabdlmhhkm.cb98bffg6g6h7h77i9i9kkllleegjk..aca777777g7h7i87i9i9kkbbcdfgjj..9jjihhhhhh7i7i88jakakkbmmmmneg...gea99989i8i9j99kkkalcbnefhdk....bkjikji9i9j9j9aaalalccnfhgbd.....hlcaaj9j9jakklkalmmddnhf8g......flgmblalakaaaamammcdegg5fe.......fkebmblblllmmlbmmnnnf5b9.........emjfclbbbbbcccmddgh8ea...........flimflnmnnnnnndmg8gb..............hmkfeffffffeieih..................mnnnjijkmnnk.......................giiihg.............",
+  48: ".....................656655......................................2887665588bbb6...............................2641000235556667acd9..........................14410001133225666778ab99.......................63000000222222466667779bce....................3410000002222223455555777aacec.................161000001222222455555556777aacfa...............12100004afgiiiiijkklmmmmnnnnaaacda.............28000000018aabbccccdddddfgggfggggbfb...........284100001111122334455666666777899hadfb..........761001011111122334455666666677899iabdh.........27100140189abbccdddeeeeeeffggghh99jbbbhc.......f8300118018aa82111111222224afghhhf9iiihfjk......4810011811a122223344455566666778gh9ii9bcie.....28400221911ahjjjkklll44nnnnnnnnnngi9miabbejc....28301222a12bbccccdddd44fffgggghhijj9njabbeib....96102222a2222222333kd44gf66667777799njablmnh...g95132222b2222223333le45gf66777777999nkaalmnlm..39313bbbbbbccccddde4le55hf6mggiiiiijjkkaambgjc..37324b11112111122ee4le56hg6mf4443487689bbmcfjd..97393b23333333444ee4le66hg6mg7789999aaabblcfij.ga6384b3kkkkkkllg4ee4le66ig7mg77nnnnnnnnnnlbchllha65ecc3hcccddddd5ee5me66ih7mg77jjjjjjjllmmbchllhb666544id44445ed5ee5mf66ih7mg77j999aabbbbbcdhmmhbcjkkkldd55445ee5ff5mf66jh7mh77j999aabbbbccghmmhabeddddee55ke5fe5ff6mg66jh7mh87j99kkkkllmmmmgllhacb97665555le5fe6gf6mg66jh7ni89j9aaaa99bcddhejl.9ee97676555lg6ge6gg6ng77ji7ni99k9aabbbcddehjdh..8giigfffffffg6hf6gh7mh77ji8ni99kklllllmmnfhkie..9ica8544242436ig6hh7nh77ji9ni99jk68aaacbeghkjd..bhdaa877777777jg7hh7nh77ki9nj99kkabbbcdefgjjkf...bijjlnnmnnnnnjg7hh7ni78lj9nj99jlbbnnnnnnnnek....9gjjjiiiihhihhh7ii8ni88lj9nkaakkbbmmmmmmnjje....adfaa99999888ih7ii9nj99ljkkkaalkbbmceeghhbjd.....aknnb9989899mi8ii9nj999988kaallccnbeghhdhd......lgkjjhjjjhi9mi9jj9nj9a9aaalablmcdndghhd8il.......bkldb988jj9li9jj9njjklkaalbemmddnghfc6ce.........eljcbbankamj9kka98999l9almab9denhgc5fh..........bghflmbnlankalkaaaaaamablmbcddnnhc5ag9...........djejnbbmanlamllllmmllabmlmnnnned58f9.............ekiffcnbglb9b8aaabba9cmcdddfge7bf9...............gmlffncdlbbbbbbcccbcdmddegge7agf.................fklhmddlnnmmnnnnnnnnndnjid6fg9....................imgmfheeaecababdbeeemicagh.......................fmnmhgefggfffffeegijeijb..........................fjnnnnniiiijkmmmmmjd...............................lnnnnnnnnnnnnm......................................hhihhg....................."
+};
+const _bemSprCache = {};
+// Build a sprite canvas synchronously from the embedded palette data.
+function bemSprite(N) {
+  if (_bemSprCache[N]) return _bemSprCache[N];
+  const data = BEM_SPRITES[N];
+  const c = document.createElement("canvas"); c.width = N; c.height = N;
+  const g = c.getContext("2d");
+  const img = g.createImageData(N, N);
+  const CH = "0123456789abcdefghijklmnopqrstuv";
+  for (let k = 0; k < N * N; k++) {
+    const ch = data[k];
+    if (ch === ".") continue;
+    const hex = BEM_PAL[CH.indexOf(ch)];
+    img.data[k * 4] = parseInt(hex.slice(1, 3), 16);
+    img.data[k * 4 + 1] = parseInt(hex.slice(3, 5), 16);
+    img.data[k * 4 + 2] = parseInt(hex.slice(5, 7), 16);
+    img.data[k * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  _bemSprCache[N] = c;
+  return c;
+}
+// Procedural fallback: tiny gold coin with a pixel "B" (used only if the marble sprite cannot be built).
+function drawBemCoinFallback(g, x, y, size) {
+  const B = ["1110", "1001", "1110", "1001", "1110"];
+  g.save();
+  g.translate(Math.round(x), Math.round(y));
+  const px = size / 12;
+  const dot = (cx, cy, col, w, h) => { g.fillStyle = col; g.fillRect(Math.round(cx * px), Math.round(cy * px), Math.ceil((w || 1) * px), Math.ceil((h || 1) * px)); };
+  const rows = [[3, 6], [2, 8], [1, 10], [1, 10], [0, 12], [0, 12], [0, 12], [0, 12], [1, 10], [1, 10], [2, 8], [3, 6]];
+  rows.forEach(([s, w], yy) => dot(s, yy, "#8a4a08", w));
+  const inner = [[4, 4], [3, 6], [2, 8], [2, 8], [1, 10], [1, 10], [1, 10], [1, 10], [2, 8], [2, 8], [3, 6], [4, 4]];
+  inner.forEach(([s, w], yy) => { if (yy > 0 && yy < 11) dot(s, yy, yy < 6 ? "#ffd45a" : "#ffb02e", w); });
+  dot(3, 2, "#fff1b0", 2); dot(2, 3, "#fff1b0", 1);
+  B.forEach((r, yy) => { for (let xx = 0; xx < 4; xx++) if (r[xx] === "1") dot(4 + xx, 3 + yy, "#7a3b05"); });
+  g.restore();
+}
+// THE BEM icon. Every place that shows BEM (HUD balance, shop, result, share card) draws through this
+// single function, so a real logo image can replace it later by changing only this body.
+// Draws the golden marble ball with the TapeOut maze-T, transparent outside the circle.
+function drawBemIcon(g, x, y, size) {
+  size = size || 12;
+  try {
+    const N = size <= 20 ? 16 : size <= 40 ? 32 : 48;
+    const spr = bemSprite(N);
+    const prev = g.imageSmoothingEnabled;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(spr, Math.round(x), Math.round(y), Math.round(size), Math.round(size));
+    g.imageSmoothingEnabled = prev;
+  } catch { drawBemCoinFallback(g, x, y, size); }
+}
+const _bemUrlCache = {};
+// Data URL of the icon at a native sprite size (16 / 32 / 48) for <img> use.
+function bemIconUrl(px) {
+  const N = !px || px <= 20 ? 16 : px <= 40 ? 32 : 48;
+  if (_bemUrlCache[N]) return _bemUrlCache[N];
+  try {
+    const c = document.createElement("canvas"); c.width = N; c.height = N;
+    const g = c.getContext("2d");
+    drawBemIcon(g, 0, 0, N);
+    _bemUrlCache[N] = c.toDataURL("image/png");
+  } catch { _bemUrlCache[N] = ""; }
+  return _bemUrlCache[N];
+}
+function bemHTML(n, cls, px) {
+  const u = bemIconUrl(px);
+  return '<span class="bem ' + (cls || "") + '">' + (u ? '<img class="bem-ico" src="' + u + '" alt="BEM" draggable="false">' : "") + '<span>' + n + '</span></span>';
+}
+
+const WPN_TIERS = {
+  common: { zh: "普通", en: "Common", col: "#b8c4dc" },
+  rare: { zh: "稀有", en: "Rare", col: "#29d4ff" },
+  epic: { zh: "史诗", en: "Epic", col: "#c77dff" },
+  legendary: { zh: "传说", en: "Legendary", col: "#ffb32c" },
+};
+// fx: multipliers. Every weapon has at least one downside (sidegrade), never strictly better.
+const WEAPONS = [
+  { id: "circuit_dagger", zh: "电路短刃", en: "Circuit Dagger", tier: "common", price: 120, shape: "dagger", col: "#7de9ff", fx: { speed: 1.08, reach: 0.90 }, fxZh: "移速 +8% · 攻击距离 -10%", fxEn: "Speed +8% · Reach -10%" },
+  { id: "pixel_knuckles", zh: "像素拳套", en: "Pixel Knuckles", tier: "common", price: 150, shape: "knuckle", col: "#ffd0a8", fx: { light: 1.15, heavy: 0.88 }, fxZh: "轻击伤害 +15% · 重击伤害 -12%", fxEn: "Light DMG +15% · Heavy DMG -12%" },
+  { id: "data_spear", zh: "数据短矛", en: "Data Spear", tier: "common", price: 190, shape: "spear", col: "#8be9ff", fx: { reach: 1.18, speed: 0.92 }, fxZh: "攻击距离 +18% · 移速 -8%", fxEn: "Reach +18% · Speed -8%" },
+  { id: "circuit_katana", zh: "电路武士刀", en: "Circuit Katana", tier: "rare", price: 360, shape: "katana", col: "#29d4ff", fx: { reach: 1.22, speed: 0.90 }, fxZh: "攻击距离 +22% · 移速 -10%", fxEn: "Reach +22% · Speed -10%", req: { lv: 2 } },
+  { id: "neon_nunchaku", zh: "霓虹双节棍", en: "Neon Nunchaku", tier: "rare", price: 420, shape: "nunchaku", col: "#ff5ca8", fx: { light: 1.18, special: 0.85 }, fxZh: "轻击伤害 +18% · 特技伤害 -15%", fxEn: "Light DMG +18% · Special DMG -15%" },
+  { id: "tape_flail", zh: "磁带链锤", en: "Tape Reel Flail", tier: "rare", price: 500, shape: "flail", col: "#c9a36b", fx: { heavy: 1.20, light: 0.85 }, fxZh: "重击伤害 +20% · 轻击伤害 -15%", fxEn: "Heavy DMG +20% · Light DMG -15%", req: { lv: 3 } },
+  { id: "okb_hammer", zh: "OKB 重锤", en: "OKB Hammer", tier: "rare", price: 560, shape: "hammer", col: "#ffb32c", fx: { heavy: 1.25, speed: 0.88 }, fxZh: "重击伤害 +25% · 移速 -12%", fxEn: "Heavy DMG +25% · Speed -12%", req: { lv: 4 } },
+  { id: "plasma_gauntlets", zh: "等离子拳套", en: "Plasma Gauntlets", tier: "epic", price: 900, shape: "gauntlet", col: "#b388ff", fx: { steal: 0.18, light: 0.88 }, fxZh: "特技命中吸血 18% · 轻击伤害 -12%", fxEn: "Special hits heal 18% · Light DMG -12%", req: { lv: 5 } },
+  { id: "dragon_blade", zh: "龙焰刃", en: "Dragon Blade", tier: "epic", price: 1050, shape: "dragon", col: "#ff7a1a", fx: { meter: 1.25, heavy: 0.90 }, fxZh: "能量获取 +25% · 重击伤害 -10%", fxEn: "Super meter gain +25% · Heavy DMG -10%", req: { fighter: "steel", stars: 1 } },
+  { id: "quantum_shuriken", zh: "量子手里剑", en: "Quantum Shuriken", tier: "epic", price: 1200, shape: "shuriken", col: "#38f2c7", fx: { special: 1.18, light: 0.90 }, fxZh: "特技伤害 +18% · 轻击伤害 -10%", fxEn: "Special DMG +18% · Light DMG -10%", req: { lv: 6 } },
+  { id: "holo_lance", zh: "全息长枪", en: "Holo Lance", tier: "epic", price: 1350, shape: "lance", col: "#9fe8ff", fx: { reach: 1.30, speed: 0.85 }, fxZh: "攻击距离 +30% · 移速 -15%", fxEn: "Reach +30% · Speed -15%", req: { lv: 7 } },
+  { id: "genesis_tape", zh: "创世磁带刃", en: "Genesis Tape Blade", tier: "legendary", price: 2200, shape: "tapeblade", col: "#ffe28a", fx: { meter: 1.35, light: 0.88 }, fxZh: "能量获取 +35% · 轻击伤害 -12%", fxEn: "Super meter gain +35% · Light DMG -12%", req: { lv: 8 } },
+  { id: "overclock_fang", zh: "超频龙牙", en: "Overclock Dragon Fang", tier: "legendary", price: 2500, shape: "fang", col: "#ff4d6d", fx: { heavy: 1.28, speed: 0.86, reach: 1.08 }, fxZh: "重击伤害 +28% · 攻击距离 +8% · 移速 -14%", fxEn: "Heavy DMG +28% · Reach +8% · Speed -14%", req: { lv: 9 } },
+  { id: "crown_saber", zh: "像素王冠刃", en: "Pixel Crown Saber", tier: "legendary", price: 2800, shape: "crown", col: "#ffd000", fx: { superDmg: 1.20, heavy: 0.90, light: 0.95 }, fxZh: "超必杀伤害 +20% · 重击 -10% · 轻击 -5%", fxEn: "Super DMG +20% · Heavy -10% · Light -5%", req: { lv: 10 } },
+];
+const weaponById = (id) => WEAPONS.find((w) => w.id === id) || null;
+
+// ---- shop state lives inside PROG (same key, versioned) ----
+function normalizeShop(s) {
+  const o = { v: 1, bem: 0, owned: [], equip: "", fresh: [], firstWins: [], dayBonus: "", earned: 0 };
+  if (s && typeof s === "object") {
+    o.bem = Math.max(0, Math.floor(Number(s.bem) || 0));
+    o.owned = Array.isArray(s.owned) ? [...new Set(s.owned.filter((id) => weaponById(id)))] : [];
+    o.equip = typeof s.equip === "string" && o.owned.includes(s.equip) ? s.equip : "";
+    o.fresh = Array.isArray(s.fresh) ? s.fresh.filter((id) => o.owned.includes(id)) : [];
+    o.firstWins = Array.isArray(s.firstWins) ? s.firstWins.filter((x) => typeof x === "string") : [];
+    o.dayBonus = typeof s.dayBonus === "string" ? s.dayBonus : "";
+    o.earned = Math.max(0, Math.floor(Number(s.earned) || 0));
+  }
+  return o;
+}
+function migrateShopInto(p) {
+  if (!p.shop || typeof p.shop !== "object" || p.shop.v !== 1) {
+    // Old saves: small welcome grant for past play, once.
+    const past = Math.min(150, (p.wins || 0) * 6 + (p.losses || 0) * 3);
+    p.shop = normalizeShop(null);
+    p.shop.bem = past; p.shop.earned = past;
+  } else p.shop = normalizeShop(p.shop);
+  return p;
+}
+migrateShopInto(PROG);
+saveProg();
+const SHOP = () => PROG.shop;
+
+function fairMode() {
+  const L = window.BLADE_LOBBY;
+  return !!(L && L.active && ["challenge", "daily", "raid", "beat"].includes(L.kind));
+}
+function equippedWeapon() { return weaponById(SHOP().equip); }
+function weaponEffectsActive() { return !!equippedWeapon() && !fairMode(); }
+
+function weaponLockReason(w, zh) {
+  if (!w.req) return "";
+  const lv = progLevel(PROG.xp);
+  if (w.req.lv && lv < w.req.lv) return zh ? "需要 LV." + w.req.lv : "Requires LV." + w.req.lv;
+  if (w.req.fighter) {
+    const wins = (PROG.mastery && PROG.mastery[w.req.fighter]) || 0;
+    if (masteryStars(w.req.fighter) < (w.req.stars || 1)) {
+      const f = ROSTER.find((r) => r.id === w.req.fighter);
+      return zh ? "需要用 " + (f ? f.zh : w.req.fighter) + " 获胜 1 次" : "Win once with " + (f ? f.name : w.req.fighter);
+    }
+  }
+  return "";
+}
+function buyWeapon(id) {
+  const w = weaponById(id), s = SHOP();
+  if (!w) return { ok: false, why: "unknown" };
+  if (s.owned.includes(id)) return { ok: false, why: "owned" };
+  if (weaponLockReason(w, false)) return { ok: false, why: "locked" };
+  if (s.bem < w.price) return { ok: false, why: "funds" };
+  s.bem -= w.price;
+  s.owned.push(id);
+  s.fresh.push(id);
+  if (!s.equip) s.equip = id;
+  saveProg();
+  return { ok: true, equipped: s.equip === id };
+}
+function equipWeapon(id) {
+  const s = SHOP();
+  if (id && !s.owned.includes(id)) return false;
+  s.equip = id || "";
+  if (id) s.fresh = s.fresh.filter((x) => x !== id);
+  saveProg();
+  return true;
+}
+
+// ---- earning ----
+function awardBem(info) {
+  const s = SHOP();
+  const parts = [];
+  const add = (n, zh, en) => { n = Math.round(n); if (n > 0) parts.push({ n, zh, en }); };
+  add(info.won ? 24 : 8, info.won ? "胜利" : "完成对局", info.won ? "Win" : "Match played");
+  add(Math.min(12, Math.max(0, info.combo - 1) * 2), "连击", "Combo");
+  if (info.perfect) add(8, "完胜", "Perfect");
+  if (info.raidDmg > 0) add(Math.min(30, Math.floor(info.raidDmg / 15)), "Boss 伤害", "Boss damage");
+  add((info.missionsDone || 0) * 10, "每日任务", "Daily missions");
+  if (info.streakBonus) add(4 * Math.min(info.streak, 5), "每日连登", "Daily streak");
+  add((info.newAch || 0) * 15, "新成就", "Achievements");
+  add((info.levels || 0) * 25, "升级", "Level up");
+  if (info.firstFighterWin) add(12, "角色首胜", "First win with fighter");
+  const total = parts.reduce((a, p) => a + p.n, 0);
+  s.bem += total; s.earned += total;
+  return { total, parts };
+}
+
+// ---- apply weapon to P1 at match start ----
+function armFighter(f) {
+  f.weapon = null; f.wSpeed = 1; f.wFx = null;
+  if (f.slot !== 1) return;
+  const w = equippedWeapon();
+  if (!w) return;
+  f.weapon = w;
+  if (fairMode()) return;
+  f.wFx = w.fx;
+  f.wSpeed = w.fx.speed || 1;
+  const mv = {};
+  for (const k of Object.keys(f.moves)) mv[k] = Object.assign({}, f.moves[k]);
+  const mul = (m, v) => { m.dmg = Math.max(1, Math.round(m.dmg * v)); };
+  if (w.fx.reach) { mv.light.rx *= w.fx.reach; mv.heavy.rx *= w.fx.reach; }
+  if (w.fx.light) mul(mv.light, w.fx.light);
+  if (w.fx.heavy) mul(mv.heavy, w.fx.heavy);
+  if (w.fx.special) mul(mv.special, w.fx.special);
+  if (w.fx.superDmg) mul(mv.super, w.fx.superDmg);
+  if (w.fx.meter) for (const k of Object.keys(mv)) mv[k].mg = Math.round((mv[k].mg || 8) * w.fx.meter);
+  f.moves = mv;
+}
+
+// ---- procedural pixel-art weapon sprites (16x16, drawn pointing up) ----
+const WPN_ART = {
+  dagger: [".......A........", "......AWA.......", "......AWA.......", "......AWA.......", "......AWA.......", "......AWA.......", "....GGGGGGG.....", ".......H........", ".......H........", ".......P........"],
+  knuckle: ["................", "....KKKKKK......", "...KAAAAAAK.....", "...KAKKAKAK.....", "...KAAAAAAK.....", "....KKKKKK......", ".....HHHH.......", ".....HHHH......."],
+  spear: [".......A........", "......AWA.......", ".....AWCWA......", "......AWA.......", ".......H........", ".......H........", ".......C........", ".......H........", ".......H........", ".......H........", ".......H........", ".......P........"],
+  katana: ["..........A.....", ".........AWA....", "........AWA.....", "........AWA.....", ".......AWA......", ".......AWA......", "......AWA.......", "......AWA.......", ".....AWA........", "....GGGGG.......", ".....HH.........", "....HH..........", "....P..........."],
+  nunchaku: ["...KKK..........", "...KAK..........", "...KAK..........", "...KKK..........", "....C...........", ".....C..........", "......C.........", ".......KKK......", ".......KAK......", ".......KAK......", ".......KKK......"],
+  flail: ["................", ".....KKKKK......", "....KAAAAAK.....", "....KAWCAAK.....", "....KAAAAAK.....", ".....KKKKK......", ".......C........", "......C.........", ".......C........", "......C.........", ".......H........", ".......H........", ".......P........"],
+  hammer: ["................", "...KKKKKKKKK....", "...KAAAAAAAK....", "...KACCCCCAK....", "...KAAAAAAAK....", "...KKKKKKKKK....", ".......H........", ".......H........", ".......H........", ".......H........", ".......P........"],
+  gauntlet: ["................", "....KKKKKK......", "...KACCCCAK.....", "...KACWWCAK.....", "...KACCCCAK.....", "...KKAAAAKK.....", "....KAAAAK......", "....KKKKKK......"],
+  dragon: [".........AA.....", "........AWWA....", ".......AWWA.....", "......AWWA.A....", "......AWA.AA....", ".....AWWA.......", ".....AWA.A......", "....AWWA........", "....AWA.........", "...GGGGG........", ".....HH.........", ".....HH.........", ".....P.........."],
+  shuriken: [".......A........", "......AWA.......", "..A...AWA...A...", ".AWA..ACA..AWA..", "..AWAAWCWAAWA...", "...ACWWCWWCA....", "..AWAAWCWAAWA...", ".AWA..ACA..AWA..", "..A...AWA...A...", "......AWA.......", ".......A........"],
+  lance: [".......W........", "......AWA.......", "......ACA.......", ".....AWCWA......", "......ACA.......", ".......H........", "......GHG.......", ".......H........", ".......H........", ".......C........", ".......H........", ".......H........", ".......P........"],
+  tapeblade: [".......A........", "......AWA.......", "......AWA.......", ".....AWCWA......", ".....AWCWA......", "......AWA.......", "......AWA.......", ".......A........", "....GGGGGGG.....", ".....KKKKK......", ".....KCCCK......", ".....KKKKK......", "......HHH......."],
+  fang: ["........AA......", ".......AWA......", "......AWWA......", "......AWA.......", ".....AWWA.......", ".....AWA........", "....AWWA........", "....AWA.........", "...GGGGG........", ".....HHH........", ".....HH.........", ".....PP........."],
+  crown: [".......A........", "......AWA.......", "......AWA.......", "......AWA.......", "......AWA.......", "......AWA.......", "......AWA.......", "...G.GGGGG.G....", "...GGGGGGGGG....", "....C.HHH.C.....", "......HHH.......", "......PPP......."],
+};
+const wpnSpriteCache = {};
+function weaponSprite(w) {
+  if (wpnSpriteCache[w.id]) return wpnSpriteCache[w.id];
+  const art = WPN_ART[w.shape] || WPN_ART.dagger;
+  const c = document.createElement("canvas");
+  c.width = 18; c.height = 18;
+  const g = c.getContext("2d");
+  const pal = { K: "#3a3f55", A: w.col, W: "#ffffff", C: "#ffd000", G: "#d9a441", H: "#6b4226", P: "#ff7a1a" };
+  const h = art.length;
+  const oy = Math.floor((18 - h) / 2);
+  // outline
+  g.fillStyle = "#0d0a16";
+  for (let y = 0; y < h; y++) for (let x = 0; x < 16; x++) {
+    if (art[y][x] !== ".") continue;
+    let near = false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const yy = y + dy, xx = x + dx;
+      if (yy >= 0 && yy < h && xx >= 0 && xx < 16 && art[yy][xx] !== ".") near = true;
+    }
+    if (near) g.fillRect(x + 1, y + oy + 1, 1, 1);
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < 16; x++) {
+    const ch = art[y][x];
+    if (ch === ".") continue;
+    g.fillStyle = pal[ch] || w.col;
+    g.fillRect(x + 1, y + oy + 1, 1, 1);
+  }
+  wpnSpriteCache[w.id] = c;
+  return c;
+}
+function weaponIconUrl(w) {
+  const key = "url_" + w.id;
+  if (!wpnSpriteCache[key]) { try { wpnSpriteCache[key] = weaponSprite(w).toDataURL("image/png"); } catch { wpnSpriteCache[key] = ""; } }
+  return wpnSpriteCache[key];
+}
+
+// Draw the equipped weapon in the fighter's front hand.
+function drawHeldWeapon(f) {
+  if (!f || !f.weapon || f.state === "ko") return;
+  const w = f.weapon;
+  const spr = weaponSprite(w);
+  const st = f.state;
+  const m = (st === "light" || st === "heavy" || st === "special" || st === "super") ? f.moves[st] : null;
+  const active = m ? f.stTick >= m.su && f.stTick < m.su + m.ac : false;
+  let ang = -0.55, hx = 15, hy = -30;
+  if (st === "light" || st === "heavy") {
+    if (active) { ang = Math.PI / 2 + 0.15; hx = st === "heavy" ? 30 : 26; hy = -31; }
+    else if (f.stTick < m.su) { ang = -2.2; hx = 6; hy = -30; }
+    else { ang = 0.9; hx = 20; hy = -28; }
+  } else if (st === "special" || st === "super") { ang = Math.PI / 2; hx = 24; hy = -28; }
+  else if (st === "crouch") { hy = -22; }
+  else if (st === "dash") { ang = -0.2; }
+  const g = ctx;
+  g.save();
+  g.translate(Math.round(f.x), Math.round(f.y));
+  g.scale(f.facing, 1);
+  // swing trail
+  if (active && (st === "light" || st === "heavy")) {
+    g.save();
+    g.globalAlpha = 0.55;
+    g.strokeStyle = w.col; g.lineWidth = st === "heavy" ? 3 : 2;
+    g.beginPath(); g.arc(8, -30, st === "heavy" ? 30 : 25, -1.1, 0.9); g.stroke();
+    g.globalAlpha = 0.35;
+    g.strokeStyle = "#ffffff"; g.lineWidth = 1;
+    g.beginPath(); g.arc(8, -30, st === "heavy" ? 26 : 21, -0.9, 0.7); g.stroke();
+    g.restore();
+  }
+  g.translate(hx, hy);
+  g.rotate(ang);
+  g.imageSmoothingEnabled = false;
+  const sc = w.shape === "spear" || w.shape === "lance" ? 2.3 : 1.9;
+  g.drawImage(spr, -9 * sc, -10 * sc, 18 * sc, 18 * sc);
+  g.restore();
+}
 function progLevel(xp) { return 1 + Math.floor(Math.sqrt(Math.max(0, xp) / 40)); }
 function progTitle(lv, zh) {
   if (lv >= 15) return zh ? "超频霸主" : "GRAND OVERCLOCK";
@@ -638,6 +1003,7 @@ function startMatch(resetScore = true) {
 function startRound() {
   f1 = makeFighter(p1Pick, 1);
   f2 = makeFighter(p2Pick, 2);
+  armFighter(f1);
   if (mode === "raid") {
     f2.hp = 999; f2.maxHp = 999; f2.dispHp = 999;
     timer = 60;
@@ -779,6 +1145,14 @@ function applyHit(att, def, defInp, m, hx, hy) {
     hdFlash(hx, hy, att.c.proj, heavy ? 1 : .35);
     if (att.combo >= 2) addFloat(def.x, def.y - 52, att.combo + " " + I18N[lang].hit, "#ffd000");
   }
+  if (att.wFx && !blocked) {
+    if (att.wFx.steal && att.state === "special") {
+      const heal = Math.max(1, Math.round(dmg * att.wFx.steal));
+      att.hp = Math.min(att.maxHp, att.hp + heal);
+      addFloat(att.x, att.y - 60, "+" + heal, "#7dffb0");
+    }
+    if (att.weapon) spawnSparks(hx, hy, att.weapon.col, 6, 3.4);
+  }
   if (def.hp <= 0) {
     def.state = "ko"; def.stTick = 999; def.vx = dir * 5.6; def.vy = -6.6;
     hitstop = 14; shake = 12; koSlowTick = 54; koFlash = 8;
@@ -844,12 +1218,12 @@ function updateFighter(f, opp, inp, oppInp) {
     // Preserve the dash initiated on this frame.
     } else if (f.y >= FLOOR) {
       if (inp.down) { f.state = "crouch"; f.vx *= 0.5; }
-      else if (inp.left) { f.vx = -f.c.speed; f.state = "walk"; }
-      else if (inp.right) { f.vx = f.c.speed; f.state = "walk"; }
+      else if (inp.left) { f.vx = -f.c.speed * (f.wSpeed || 1); f.state = "walk"; }
+      else if (inp.right) { f.vx = f.c.speed * (f.wSpeed || 1); f.state = "walk"; }
       else { f.vx *= 0.65; f.state = "idle"; }
     } else {
-      if (inp.left) f.vx = -f.c.speed * 0.85;
-      else if (inp.right) f.vx = f.c.speed * 0.85;
+      if (inp.left) f.vx = -f.c.speed * 0.85 * (f.wSpeed || 1);
+      else if (inp.right) f.vx = f.c.speed * 0.85 * (f.wSpeed || 1);
     }
   } else if (f.state === "dash") {
     ghosts.push({ x: f.x, y: f.y, facing: f.facing, c: f.c, life: 8 });
@@ -2548,6 +2922,13 @@ function drawOverScreen() {
   }
   artText(md === "raid" ? (raidDmg + " DMG") : (p1Wins + "  -  " + p2Wins), 344, 96, 22, md === "raid" ? "#ff7c98" : "#ffffff");
   artText((zh ? "最高连击 " : "MAX COMBO ") + matchMaxCombo + "  ·  " + (zh ? "伤害 " : "DMG ") + matchDmgDealt, 344, 164, 8, "#8be9ff", "center", 220);
+  if (window.BLADE_LAST_BEM && window.BLADE_LAST_BEM.total > 0) {
+    const bt = "+" + window.BLADE_LAST_BEM.total + " BEM";
+    ctx.font = "bold 8px monospace";
+    const tw = ctx.measureText(bt).width;
+    drawBemIcon(ctx, 450 - tw - 12, 144, 11);
+    artText(bt, 450 - tw / 2, 152, 8, "#ffe28a", "center", 90);
+  }
   drawPortrait(lF.c, 279, 111, 42, "#56617e", true, false, false);
   artText((zh ? lF.c.zh : lF.c.name), 329, 128, 10, "#dce4f5", "left", 126);
   artText(zh ? "被击败" : "DEFEATED", 329, 143, 8, "#9ca9c9", "left", 126);
@@ -2750,6 +3131,7 @@ function drawCRT()       {
 }
 
 function render() {
+  updateFairHud();
   mvPrepare();
   ctx.imageSmoothingEnabled = false;
   if (screen === "select") { drawSelectScreen(); drawCRT(); return; }
@@ -2760,6 +3142,7 @@ function render() {
   drawStage();
   for (const g of ghosts) drawFighterSprite(g.x, g.y, g.facing, g.c, "dash", 0, g.life / 16);
   drawFighterSprite(f1.x, f1.y, f1.facing, f1.c, f1.state, f1.stTick, 1, f1.moves);
+  drawHeldWeapon(f1);
   drawFighterSprite(f2.x, f2.y, f2.facing, f2.c, f2.state, f2.stTick, 1, f2.moves);
   drawProjectiles();
   for (const q of parts) px(q.x, q.y, q.sz, q.sz, q.col);
@@ -2899,6 +3282,7 @@ function refreshUI() {
   document.getElementById("bMenu").textContent = T.sel;
   document.getElementById("bSfx").textContent = sfxOn ? T.sfxOn : T.sfxOff;
   document.getElementById("bLang").textContent = T.langBtn;
+  if (window.__ARM) { window.__ARM.refreshBadges(); if (window.__ARM.isOpen()) window.__ARM.render(); updateFairHud(); }
   document.getElementById("pkL").textContent = T.pL;
   document.getElementById("pkH").textContent = T.pH;
   document.getElementById("pkS").textContent = T.pS;
@@ -2930,7 +3314,7 @@ function renderProgDrawer() {
   dr.innerHTML =
     '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">' +
       '<b>🏅 LV.' + lv + ' · ' + progTitle(lv, zh) + '</b>' +
-      '<span style="color:#9aa6c4">' + PROG.xp + ' XP · 🔥 ' + (zh ? '每日连登 ' : 'Streak ') + PROG.dailyStreak + (zh ? '天' : 'd') + ' · ' + PROG.wins + 'W/' + PROG.losses + 'L</span>' +
+      '<span style="color:#9aa6c4">' + PROG.xp + ' XP · <span class="vp-bem" title="' + (zh ? "BEM 游戏积分 · 仅限游戏内，非链上代币" : "In-game BEM points, not an on-chain token") + '">' + (zh ? "BEM 余额 " : "BEM ") + bemHTML(SHOP().bem, "", 16) + '</span> · 🔥 ' + (zh ? '每日连登 ' : 'Streak ') + PROG.dailyStreak + (zh ? '天' : 'd') + ' · ' + PROG.wins + 'W/' + PROG.losses + 'L</span>' +
     '</div>' +
     '<div class="xp-bar"><div class="xp-fill" style="width:' + pct + '%"></div></div>' +
     '<div class="prog-grid">' +
@@ -3180,8 +3564,23 @@ focusGame();
     const lv = progLevel(PROG.xp);
     g.fillStyle = "#8be9ff"; g.font = "700 16px ui-monospace,monospace";
     g.fillText("LV." + lv + " · " + progTitle(lv, isZh), 34, 346);
+    const cardWpn = equippedWeapon();
+    if (cardWpn) {
+      const lx = 34 + g.measureText("LV." + lv + " · " + progTitle(lv, isZh)).width + 10;
+      g.save(); g.imageSmoothingEnabled = false;
+      g.drawImage(weaponSprite(cardWpn), lx, 330, 22, 22);
+      g.fillStyle = "#ffe28a"; g.font = "700 13px ui-monospace,monospace"; g.textAlign = "left";
+      g.fillText(isZh ? cardWpn.zh : cardWpn.en, lx + 25, 346);
+      g.restore();
+    }
     g.fillStyle = "#9aa6c4"; g.font = "600 15px ui-monospace,monospace";
     g.fillText("VS " + (isZh ? opp.zh : opp.name), 34, 372);
+    if (window.BLADE_LAST_BEM && window.BLADE_LAST_BEM.total > 0) {
+      const vsW = g.measureText("VS " + (isZh ? opp.zh : opp.name)).width;
+      drawBemIcon(g, 34 + vsW + 12, 359, 28);
+      g.fillStyle = "#ffe28a"; g.font = "800 15px ui-monospace,monospace"; g.textAlign = "left";
+      g.fillText("+" + window.BLADE_LAST_BEM.total + " BEM", 34 + vsW + 44, 372);
+    }
 
 
     // Right side Hero Result
@@ -3263,6 +3662,10 @@ focusGame();
     const today = utc8Today();
     const yest = new Date(Date.now() + 8 * 3600 * 1000 - 86400000).toISOString().slice(0, 10);
 
+    const bemLvBefore = progLevel(PROG.xp);
+    const bemAchBefore = PROG.ach.length;
+    const bemMissionsBefore = (() => { const m = PROG.missions; return m.day !== today ? 0 : (m.win1 ? 1 : 0) + (m.combo4 ? 1 : 0) + (m.play2 ? 1 : 0); })();
+    const bemNewDay = PROG.lastDay !== today;
     // Daily play streak
     if (PROG.lastDay !== today) {
       PROG.dailyStreak = PROG.lastDay === yest ? (PROG.dailyStreak || 0) + 1 : 1;
@@ -3309,6 +3712,22 @@ focusGame();
     if (LOBBY.active) unlock("challenger");
     if (Object.keys(PROG.mastery).length >= 5) unlock("explorer5");
     if (PROG.bestWinStreak >= 3) unlock("streak3");
+    const bemFid = ROSTER[p1Pick].id;
+    const bemFirst = won && !SHOP().firstWins.includes(bemFid);
+    if (bemFirst) SHOP().firstWins.push(bemFid);
+    const bemMissionsAfter = (PROG.missions.win1 ? 1 : 0) + (PROG.missions.combo4 ? 1 : 0) + (PROG.missions.play2 ? 1 : 0);
+    let bemStreak = false;
+    if (bemNewDay && SHOP().dayBonus !== today) { bemStreak = true; SHOP().dayBonus = today; }
+    const bemAward = awardBem({
+      won: mode === "raid" ? raidDmg > 0 : won,
+      combo: matchMaxCombo, perfect: matchPerfect, raidDmg: mode === "raid" ? raidDmg : 0,
+      missionsDone: Math.max(0, bemMissionsAfter - bemMissionsBefore),
+      streakBonus: bemStreak, streak: PROG.dailyStreak,
+      newAch: Math.max(0, PROG.ach.length - bemAchBefore),
+      levels: Math.max(0, progLevel(PROG.xp) - bemLvBefore),
+      firstFighterWin: bemFirst,
+    });
+    window.BLADE_LAST_BEM = bemAward;
     saveProg();
     refreshUI();
 
@@ -3341,6 +3760,7 @@ focusGame();
     if (!vp) return;
     vp.innerHTML =
       '<div class="viral-top"><b>' + heroText + ' · +' + xpGain + ' XP' + (mBonus ? (isZh ? ' (含任务奖励)' : ' (incl. mission)') : '') + '</b>' +
+      (window.BLADE_LAST_BEM ? '<span class="vp-bem">+' + window.BLADE_LAST_BEM.total + ' ' + bemHTML("") + '</span>' : '') +
       (code ? '<span class="tl-code" id="vpCode"></span>' : '') + '</div>' +
       '<img class="viral-preview" id="vpImg" alt="BLADE CIRCUIT Result Card">' +
       '<div class="viral-actions">' +
@@ -3411,6 +3831,14 @@ focusGame();
   // Expose helper for tests / inspection
   window.BLADE_TEST = {
     controls: () => BC.state(),
+    shop: () => JSON.parse(JSON.stringify(SHOP())),
+    buy: (id) => buyWeapon(id),
+    equip: (id) => equipWeapon(id),
+    fair: () => fairMode(),
+    weapons: () => WEAPONS.map((w) => ({ id: w.id, price: w.price, tier: w.tier, req: w.req || null })),
+    giveBem: (n) => { SHOP().bem += n; saveProg(); refreshUI(); },
+    resultCode: () => currentResultCode(),
+    armed: () => f1 ? { weapon: f1.weapon && f1.weapon.id, fx: f1.wFx, speed: f1.wSpeed, lightRx: f1.moves.light.rx, heavyDmg: f1.moves.heavy.dmg } : null,
     view: () => ({ ...MV }),
     hits: () => uiHits.map(h => ({ x: h.x, y: h.y, w: h.w, h: h.h })),
     fighters: () => ({ x1: f1 && f1.x, s1: f1 && f1.state, combo: f1 && f1.combo, meter: f1 && f1.meter, x2: f2 && f2.x }),
@@ -3886,6 +4314,121 @@ const BC = (() => {
   refreshLabels();
   return { canvasPoint, readP1, readP2, endFrame, frame, refreshLabels, panelOpen, layout, state: () => ({ mobile, rotated, easy: easyOn(), touch: { ...tpad }, cfg: JSON.parse(JSON.stringify(cfg)) }) };
 })();
+
+
+// ---- 军械库 / Armory UI ----
+function updateFairHud() {
+  const wrap = document.querySelector(".wrap");
+  if (!wrap) return;
+  let el = document.getElementById("fairHud");
+  if (!el) { el = document.createElement("div"); el.id = "fairHud"; el.className = "arm-fair-hud"; wrap.appendChild(el); }
+  const show = fairMode() && !!equippedWeapon() && (screen === "fight" || screen === "intro" || screen === "round");
+  el.style.display = show ? "block" : "none";
+  el.textContent = lang === "zh" ? "公平模式 · 武器仅外观" : "Fair mode: cosmetic only";
+}
+let ARM = null;
+ARM = (() => {
+  const wrap = document.querySelector(".wrap");
+  const panel = document.createElement("div");
+  panel.className = "arm-panel"; panel.id = "armPanel";
+  wrap.appendChild(panel);
+  const btn = document.createElement("button");
+  btn.className = "btn arm-btn"; btn.id = "bArmory";
+  const prog = document.getElementById("bProg");
+  prog.parentNode.insertBefore(btn, prog.nextSibling);
+  const bal = document.createElement("button");
+  bal.className = "btn bem-bal"; bal.id = "bBem";
+  btn.parentNode.insertBefore(bal, btn.nextSibling);
+  let tab = "shop", sel = "", confirmId = "";
+  const Z = () => lang === "zh";
+  const tierName = (t) => Z() ? WPN_TIERS[t].zh : WPN_TIERS[t].en;
+  const wname = (w) => Z() ? w.zh : w.en;
+  const wfx = (w) => Z() ? w.fxZh : w.fxEn;
+  const note = () => Z() ? "BEM 游戏积分 · 仅限游戏内，非链上代币" : "In-game BEM points, not an on-chain token";
+  const fairNote = () => Z() ? "公平模式 · 武器仅外观" : "Fair mode: cosmetic only";
+
+  function card(w) {
+    const s = SHOP();
+    const owned = s.owned.includes(w.id);
+    const lock = weaponLockReason(w, Z());
+    const eq = s.equip === w.id;
+    const fresh = s.fresh.includes(w.id);
+    return '<button class="arm-card' + (sel === w.id ? " sel" : "") + (owned ? " owned" : "") + '" data-w="' + w.id + '" style="--tc:' + WPN_TIERS[w.tier].col + '">' +
+      (fresh ? '<span class="arm-new">NEW</span>' : "") +
+      (eq ? '<span class="arm-eq">✓</span>' : (!owned && lock ? '<span class="arm-lock">🔒</span>' : "")) +
+      '<img class="arm-spr" src="' + weaponIconUrl(w) + '" alt="">' +
+      '<span class="arm-nm">' + wname(w) + '</span>' +
+      '<span class="arm-pr">' + (owned ? (Z() ? "已拥有" : "Owned") : bemHTML(w.price)) + '</span>' +
+      '</button>';
+  }
+  function detail(w) {
+    const z = Z(), s = SHOP();
+    if (!w) return '<div class="arm-detail empty">' + (z ? "点选一件武器查看详情" : "Tap a weapon to see details") + '</div>';
+    const owned = s.owned.includes(w.id), lock = weaponLockReason(w, z), eq = s.equip === w.id;
+    let action = "";
+    if (!owned) {
+      if (lock) action = '<button class="arm-act locked" disabled>🔒 ' + lock + '</button>';
+      else if (s.bem < w.price) action = '<button class="arm-act locked" disabled>' + (z ? "BEM 不足 · 还差 " : "Not enough BEM · need ") + (w.price - s.bem) + '</button>';
+      else if (confirmId === w.id) action = '<button class="arm-act buy" data-buy="' + w.id + '">' + (z ? "确认购买 " : "Confirm ") + w.price + ' BEM</button><button class="arm-act" data-cancel="1">' + (z ? "取消" : "Cancel") + '</button>';
+      else action = '<button class="arm-act buy" data-ask="' + w.id + '">' + (z ? "购买 " : "Buy ") + w.price + ' BEM</button>';
+    } else if (eq) action = '<button class="arm-act" data-unequip="1">' + (z ? "卸下" : "Unequip") + '</button><span class="arm-equipped">✓ ' + (z ? "已装备（所有角色）" : "Equipped (all fighters)") + '</span>';
+    else action = '<button class="arm-act buy" data-equip="' + w.id + '">' + (z ? "装备" : "Equip") + '</button>';
+    return '<div class="arm-detail">' +
+      '<div class="arm-prev" style="--tc:' + WPN_TIERS[w.tier].col + '"><img src="' + weaponIconUrl(w) + '" alt=""></div>' +
+      '<div class="arm-info"><div class="arm-title">' + wname(w) + ' <span class="arm-tier" style="color:' + WPN_TIERS[w.tier].col + '">' + tierName(w.tier) + '</span></div>' +
+      '<div class="arm-sub">' + (z ? w.en : w.zh) + '</div>' +
+      '<div class="arm-fx">' + wfx(w) + '</div>' +
+      '<div class="arm-price">' + (owned ? (z ? "已拥有" : "Owned") : (z ? "价格 " : "Price ") + bemHTML(w.price)) + (lock && !owned ? ' · 🔒 ' + lock : "") + '</div>' +
+      '<div class="arm-actions">' + action + '</div></div></div>';
+  }
+  function render() {
+    const z = Z(), s = SHOP();
+    const list = tab === "shop" ? WEAPONS : WEAPONS.filter((w) => s.owned.includes(w.id));
+    if (sel && !list.some((w) => w.id === sel)) sel = "";
+    if (!sel && list.length) sel = list[0].id;
+    const eq = equippedWeapon();
+    panel.innerHTML = '<div class="arm-box" role="dialog" aria-label="armory">' +
+      '<div class="arm-head"><b>⚔ ' + (z ? "军械库" : "Armory") + '</b>' +
+        '<span class="arm-tabs"><button class="arm-tab' + (tab === "shop" ? " on" : "") + '" data-tab="shop">' + (z ? "商店" : "Shop") + '</button>' +
+        '<button class="arm-tab' + (tab === "inv" ? " on" : "") + '" data-tab="inv">' + (z ? "背包 " : "Inventory ") + s.owned.length + (s.fresh.length ? ' <i class="arm-dot"></i>' : "") + '</button></span>' +
+        '<span class="arm-balance">' + (z ? "BEM 余额 " : "BEM ") + bemHTML(s.bem, "bem-lg", 32) + '</span>' +
+        '<button class="arm-close" id="armClose">✕</button></div>' +
+      '<div class="arm-note">' + note() + (fairMode() ? ' · <b class="arm-fair">' + fairNote() + '</b>' : ' · ' + (z ? "武器效果仅在闯关 / 单人对战 / 双人同屏生效" : "Weapon effects apply in Arcade / VS AI / 2P local only")) + '</div>' +
+      '<div class="arm-body"><div class="arm-grid">' + (list.length ? list.map(card).join("") : '<div class="arm-empty">' + (z ? "背包空空如也，去商店看看吧！" : "No weapons yet. Visit the shop!") + '</div>') + '</div>' +
+      detail(weaponById(sel)) + '</div>' +
+      '<div class="arm-foot">' + (z ? "当前装备：" : "Equipped: ") + (eq ? wname(eq) : (z ? "无" : "None")) + ' · ' + (z ? "装备对所有角色生效" : "applies to all fighters") + '</div>' +
+      '</div>';
+    panel.querySelector("#armClose").onclick = close;
+    panel.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => { tab = b.getAttribute("data-tab"); confirmId = ""; if (tab === "inv") { s.fresh = s.fresh.filter(() => false); saveProg(); } render(); refreshBadges(); });
+    panel.querySelectorAll("[data-w]").forEach((b) => b.onclick = () => { sel = b.getAttribute("data-w"); confirmId = ""; if (tab === "inv") { SHOP().fresh = SHOP().fresh.filter((x) => x !== sel); saveProg(); } render(); refreshBadges(); });
+    panel.querySelectorAll("[data-ask]").forEach((b) => b.onclick = () => { confirmId = b.getAttribute("data-ask"); render(); });
+    panel.querySelectorAll("[data-cancel]").forEach((b) => b.onclick = () => { confirmId = ""; render(); });
+    panel.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => {
+      const id = b.getAttribute("data-buy"); const r = buyWeapon(id); confirmId = "";
+      const w = weaponById(id);
+      if (r.ok) { showToast((z ? "已购买 " : "Bought ") + wname(w) + (r.equipped ? (z ? " · 已装备" : " · equipped") : "") + " ✓"); playSfx("pick"); }
+      else showToast(z ? "无法购买" : "Cannot buy");
+      render(); refreshUI();
+    });
+    panel.querySelectorAll("[data-equip]").forEach((b) => b.onclick = () => { equipWeapon(b.getAttribute("data-equip")); showToast((z ? "已装备 " : "Equipped ") + wname(weaponById(SHOP().equip))); render(); });
+    panel.querySelectorAll("[data-unequip]").forEach((b) => b.onclick = () => { equipWeapon(""); render(); });
+  }
+  function open(t) { tab = t || "shop"; confirmId = ""; render(); panel.classList.add("open"); document.documentElement.classList.add("arm-open"); }
+  function close() { panel.classList.remove("open"); document.documentElement.classList.remove("arm-open"); focusGame(); }
+  panel.addEventListener("pointerdown", (e) => { if (e.target === panel) close(); });
+  btn.onclick = () => open("shop");
+  bal.onclick = () => open("shop");
+  function refreshBadges() {
+    const z = Z(), s = SHOP();
+    btn.innerHTML = "⚔ " + (z ? "军械库" : "ARMORY") + (s.fresh.length ? ' <i class="arm-dot"></i>' : "");
+    bal.innerHTML = bemHTML(s.bem);
+    bal.title = (z ? "BEM 余额 · " : "BEM balance · ") + note();
+  }
+  const isOpen = () => panel.classList.contains("open");
+  return { open, close, render, refreshBadges, isOpen };
+})();
+window.__ARM = ARM;
+updateFairHud();
 
 refreshUI();
 let last = performance.now(), acc = 0;

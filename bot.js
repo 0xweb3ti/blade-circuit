@@ -992,13 +992,15 @@ function showHelp(b, p) {
         '3. 点 ⚔ 挑战好友（或发「挑战」）生成挑战码，发给好友；好友发给我即可加入。\n' +
         '4. 点 📅 每日挑战（或发「每日」）每天 00:00 换对手，冲每日榜和每周赛季榜。\n' +
         '5. 点 🛡 战队（或发「战队」）创建或加入战队，邀请好友，一起冲每周战队榜。\n' +
-        '6. 常用指令：大厅 / 世界boss / 挑战 / 排行 / 每日 / 战队 / 战绩 / 任务 / 我的 / 取消 / 语言'
+        '6. 游戏里点 ⚔ 军械库，用对战赚到的 BEM 游戏积分购买武器并装备（BEM 仅限游戏内，非链上代币；好友挑战、每日挑战、世界Boss 中武器仅外观）。\n' +
+        '7. 常用指令：大厅 / 世界boss / 挑战 / 排行 / 每日 / 战队 / 战绩 / 任务 / 我的 / 取消 / 语言'
       : '1. Tap ▶ Play to fight (mobile portrait & landscape controls, shareable victory cards & beat-my-score links).\n' +
         '2. Tap 🐉 Boss Raid (or send "boss") to chip down the shared weekly Boss HP bar.\n' +
         '3. Tap ⚔ Challenge friend (or send "challenge") for a code to share with a friend.\n' +
         '4. Tap 📅 Daily fight (or send "daily") for today\'s seeded fight & weekly Season points.\n' +
         '5. Tap 🛡 Clan (or send "clan") to create or join a clan, invite friends and climb the weekly clan board.\n' +
-        '6. Commands: lobby / boss / challenge / rank / daily / clan / profile / missions / mine / cancel / lang',
+        '6. In the game, tap ⚔ Armory to spend BEM points earned from fights on weapons and equip them (in-game BEM points, not an on-chain token; weapons are cosmetic only in friend challenges, daily fights and Boss Raid).\n' +
+        '7. Commands: lobby / boss / challenge / rank / daily / clan / profile / missions / mine / cancel / lang',
     buttons: [[{ label: L[p.lang].raid, data: 'nav:raid' }, { label: L[p.lang].my, data: 'nav:profile' }, { label: L[p.lang].lobby, data: 'nav:home' }]],
   }));
 }
