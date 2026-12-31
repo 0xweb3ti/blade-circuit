@@ -95,5 +95,13 @@ node tests/run.mjs
 node try.mjs --demo
 ```
 
+## 🔗 链接 / Links
+
+- 🎮 **Play / 开始游戏:** https://0xweb3ti.github.io/blade-circuit/blade/
+- 🌐 **DeWEB / TapeGit:** `tape://1425.2.265.tape` · https://tapegit.com/repo.html?r=1425.2.265
+- 💬 **TapeTape 服务号 / Service Account:** BLADE CIRCUIT · 像素格斗 (directory: https://service.tapetape.org/list)
+- 👤 **Author / 作者:** Tamjid · X [@0xweb3_ti](https://x.com/0xweb3_ti) · GitHub [@0xweb3ti](https://github.com/0xweb3ti)
+
 ## License
-MIT
+
+MIT © 2026 Tamjid (0xweb3ti). See [LICENSE](LICENSE).
