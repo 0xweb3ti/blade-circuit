@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>BLADE CIRCUIT · X Layer On-Chain Deployer</title>
+<style>
+  :root {
+    --bg: #0b1020; --panel: #131b31; --border: #253358; --text: #e8eefc;
+    --muted: #8fa3c8; --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b; --err: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: 0.4px; }
+  .sub { color: var(--muted); font-size: 14px; margin-bottom: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  input { width: 100%; background: #0c1324; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  button { background: var(--accent); color: #051221; border: 0; border-radius: 8px; padding: 9px 14px; font-weight: 700; font-size: 13px; cursor: pointer; }
+  button.sec { background: #1e2944; color: var(--text); border: 1px solid var(--border); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #1e2944; color: var(--muted); }
+  .badge.ok { background: rgba(34,197,94,0.16); color: var(--ok); }
+  .badge.warn { background: rgba(245,158,11,0.16); color: var(--warn); }
+  .badge.err { background: rgba(239,68,68,0.16); color: var(--err); }
+  .step-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .step-title { font-weight: 700; font-size: 15px; }
+  .status { font-size: 13px; color: var(--muted); margin-top: 8px; word-break: break-all; }
+  .status a { color: var(--accent); }
+  pre { background: #080d1a; border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow: auto; font-size: 12px; color: #c7f0ff; }
+  .kv { font-size: 13px; }
+  .kv b { color: #fff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>⚔ BLADE CIRCUIT · X Layer On-Chain Deployer</h1>
+  <div class="sub">Zero-private-key browser deployer for your own <b>BLADE CIRCUIT</b> TapeOut processor, <b>BladeDuelJudge</b> (133 NAND) circuit, and <b>BladeCircuitArena</b> contract. Resumable at any step.</div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+      <div class="row">
+        <button id="btnConnect">1. Connect Wallet (TapeTape / OKX / MetaMask)</button>
+        <button id="btnRefresh" class="sec" disabled>Refresh Balances</button>
+        <button id="btnReset" class="sec">Clear Saved Progress</button>
+      </div>
+      <span id="netBadge" class="badge">Disconnected</span>
+    </div>
+    <div class="grid2 kv" id="walletStats">
+      <div>Wallet: <b id="valAccount">—</b></div>
+      <div>OKB Balance: <b id="valOkb">—</b></div>
+      <div>BEM Balance: <b id="valBem">—</b></div>
+      <div>Est. Total Cost: <b id="valEst">0.11 BEM + ~0.00136 OKB</b></div>
+    </div>
+    <div class="status" id="connectStatus">Connect your wallet on X Layer mainnet (chainId 196). Never paste a private key anywhere.</div>
+  </div>
+
+  
+  <div class="card" id="walletPicker" style="display:none">
+    <div class="step-head"><div class="step-title">Choose wallet</div><span class="badge">TapeTape · OKX · MetaMask · EIP-6963</span></div>
+    <div class="row" id="walletPickerList"></div>
+    <div class="status" id="walletPickerNote"></div>
+  </div>
+
+  <div class="card">
+    <div class="step-head">
+      <div class="step-title">Resumable State (paste existing values to skip completed paid steps)</div>
+      <span class="badge">Auto-saved locally</span>
+    </div>
+    <div class="grid2">
+      <div><label>Processor (CPU) Address</label><input id="inCpu" placeholder="0x... (filled by Step 1)" /></div>
+      <div><label>Transistors Address</label><input id="inTrans" placeholder="0x... (filled by Step 1)" /></div>
+      <div><label>Processor Number</label><input id="inProcNum" placeholder="e.g. 514 (filled by Step 1)" /></div>
+      <div><label>Circuit ID</label><input id="inCircuitId" placeholder="e.g. 1 (filled by Step 3)" /></div>
+      <div><label>BladeCircuitArena Address</label><input id="inArena" placeholder="0x... (filled by Step 4)" /></div>
+    </div>
+  </div>
+
+  <!-- STEP 1 -->
+  <div class="card" id="cardStep1">
+    <div class="step-head">
+      <div class="step-title">Step 1 · Create "BLADE CIRCUIT" Processor (CircuitFactory.createCPU)</div>
+      <span id="badge1" class="badge">Pending</span>
+    </div>
+    <div class="sub" style="margin-bottom:8px;">
+      Params: name=<code>BLADE CIRCUIT</code>, symbol=<code>BLADE</code>, supply=<code>10,000,000</code>, mintPrice=<code>0</code>. Fee: <b id="feeCpu">0.1 BEM</b> (requires BEM approve + createCPU).
+    </div>
+    <div class="row">
+      <button id="btnStep1" disabled>Run Step 1 (Approve BEM &amp; Create CPU)</button>
+    </div>
+    <div class="status" id="status1">Waiting for wallet connection.</div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="card" id="cardStep2">
+    <div class="step-head">
+      <div class="step-title">Step 2 · Mint 133 NAND Transistors on Your Processor</div>
+      <span id="badge2" class="badge">Pending</span>
+    </div>
+    <div class="sub" style="margin-bottom:8px;">
+      Mints <code>133</code> NAND (id=0) on your Transistors contract. Fee: <b id="feeMint">0.01 BEM</b> (mintPrice=0 + protocolFee).
+    </div>
+    <div class="row">
+      <button id="btnStep2" disabled>Run Step 2 (Approve BEM &amp; Mint 133 NAND)</button>
+    </div>
+    <div class="status" id="status2">Complete Step 1 (or paste CPU &amp; Transistors addresses above).</div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="card" id="cardStep3">
+    <div class="step-head">
+      <div class="step-title">Step 3 · Tape Out BladeDuelJudge Circuit (133 NAND, 0 LATCH, 931 bytes)</div>
+      <span id="badge3" class="badge">Pending</span>
+    </div>
+    <div class="sub" style="margin-bottom:8px;">
+      Burns the 133 NAND and permanently etches <code>BladeDuelJudge</code> (8 inputs → 6 outputs) onto your processor. Fee: <b id="feeTapeout">0.0013 OKB</b>.
+    </div>
+    <div class="row">
+      <button id="btnStep3" disabled>Run Step 3 (Tape Out Circuit)</button>
+    </div>
+    <div class="status" id="status3">Complete Step 2 first.</div>
+  </div>
+
+  <!-- STEP 4 -->
+  <div class="card" id="cardStep4">
+    <div class="step-head">
+      <div class="step-title">Step 4 · Deploy BladeCircuitArena(factory, cpu, circuitId)</div>
+      <span id="badge4" class="badge">Pending</span>
+    </div>
+    <div class="sub" style="margin-bottom:8px;">
+      Deploys the arena contract with immutable links to your processor and <code>BladeDuelJudge</code> circuit. Cost: gas only (~<code>0.00003 OKB</code>).
+    </div>
+    <div class="row">
+      <button id="btnStep4" disabled>Run Step 4 (Deploy Arena Contract)</button>
+    </div>
+    <div class="status" id="status4">Complete Step 3 first.</div>
+  </div>
+
+  <!-- STEP 5 -->
+  <div class="card" id="cardStep5">
+    <div class="step-head">
+      <div class="step-title">Step 5 · Verify On-Chain with Free ICPU.eval &amp; Export Config</div>
+      <span id="badge5" class="badge">Pending</span>
+    </div>
+    <div class="row">
+      <button id="btnStep5" disabled>Run Step 5 (Free eth_call Verification)</button>
+      <button id="btnCopy" class="sec" disabled>Copy Deployment JSON</button>
+    </div>
+    <div class="status" id="status5">Complete Step 4 first.</div>
+    <pre id="outJson" style="margin-top:10px;">{}</pre>
+  </div>
+</div>
+
+<script>
+const EMBED = {"defaultChainId":196,"defaultFactory":"0x1f09DAeFA827f02CBb40967cc91b259763760761","defaultRpc":"https://rpc.xlayer.tech","explorer":"https://www.oklink.com/xlayer","cpuDefaults":{"name":"BLADE CIRCUIT","symbol":"BLADE","story":"On-chain provable duel judge processor for BLADE CIRCUIT pixel fighting game.","supply":"10000000","mintPrice":"0"},"circuit":{"name":"BladeDuelJudge","nIn":8,"nOut":6,"gateCount":133,"bytes":931,"netlist":"0x000000020000020000000300000a0000000b00000b000000040000040000000500000d0000000e00000e00000003000003000000050000050000000c000011000000120000120000000f0000100000001400001400000013000013000000150000150000001600001700000004000004000000130000190000001a00001a000000150000020000001c00001c0000001b00001b0000001d00001d0000001e00001f00000006000006000000070000210000002200002200000008000008000000090000240000002500002500000007000007000000090000090000002300002800000029000029000000260000270000002b00002b0000002a00002a0000002c00002c0000002d00002e000000080000080000002a000030000000310000310000002c000006000000330000330000003200003200000034000034000000350000360000001800002f000000380000380000001300002a0000001300003a0000002a00003a0000003b00003c0000003d00003d0000002a00002a0000001300003f000000400000400000003700003700000020000042000000430000430000003e00004400000045000045000000410000410000004600004600000047000048000000130000130000002a00004a0000004b00004b000000200000200000003700004d0000004e00004e0000003e00004f000000500000500000004c00004c00000051000051000000520000530000003900004900000055000055000000390000540000005700005700000056000056000000580000580000005900005a000000130000200000005c00005c00000013000013000000200000200000005e00005f000000600000600000002a000037000000620000620000002a00002a0000003700003700000064000065000000660000660000005d00006700000068000068000000560000690000006a00006a000000630000610000006c00006c0000005800006d0000006e00006e0000006b00006b0000006f00006f000000700000710000001300002a000000130000730000002a00007300000074000075000000200000370000002000007700000037000077000000780000790000007a00007a000000720000720000005b00007c0000007d00007d0000007600007b0000007f00007f0000007e0000800000008100008100000039000039000000560000560000005800005800000082000082000000720000720000005b00005b000000830000830000008400008400000085000085000000860000860000008700008700000088000088"},"arenaBytecode":"0x610100604081815234620002fb5760608262002179803803809162000025828562000300565b833981010312620002fb576200003b8262000324565b91602090826200004d83830162000324565b9101519060018060a01b03948451635f5a364f60e01b815284816024818a87169a8b600483015286165afa9081156200029e57600091620002ba575b5015620002a9578451809663084d60f160e01b82528460048301528160246080998a935afa80156200029e57600090819282916200022f575b50600863ffffffff809316149283159362000220575b50821562000213575b50506200020257855260a05260c0528151908101907f8b73c3c69bb8fe3d512ecc4cf759cc79239f7b179b0ffacaa9a75d522b39400f82527f4a3837ac9adcd10de29f214906c66a5ac63833fdcbf427d5cc6a4454ec416e41838201527fc89efdaa54c0f20c7adf612882df0950f5a951637e0307cdcb4c672f298b8bc6606082015246848201523060a082015260a0815260c081019281841060018060401b03851117620001ec5783905251902060e052611e2d91826200034c83395181610254015260a0518181816102f20152818161080901526111ef015260c0518181816107e8015281816111ce015261147c015260e05181818161066c01528181611425015261179b0152f35b634e487b7160e01b600052604160045260246000fd5b8451630c457d1f60e41b8152600490fd5b16151590503880620000e1565b821660061415925038620000d8565b809350898092503d831162000296575b6200024b818362000300565b81010312620002935750620002608162000339565b6200026d86830162000339565b90620002896060620002818a860162000339565b940162000339565b50909138620000c2565b80fd5b503d6200023f565b86513d6000823e3d90fd5b8451630512113560e51b8152600490fd5b8581813d8311620002f3575b620002d2818362000300565b81010312620002ef57519081151582036200029357503862000089565b5080fd5b503d620002c6565b600080fd5b601f909101601f19168101906001600160401b03821190821017620001ec57604052565b51906001600160a01b0382168203620002fb57565b519063ffffffff82168203620002fb5756fe608080604052600436101561001357600080fd5b60003560e01c908162b173ce1461146657508063302bcc57146114485780633644e5151461140d578063457a12c6146113c85780634f21abb2146113ac578063523bfb18146113905780635e923ca914611374578063630c02251461111f57806367585e95146110fc5780636e6a4c17146110de578063859a62d01461101d57806399f9bfad1461040e578063a55d7a5a14610394578063a71e0b9a14610363578063ae6d907314610321578063b486f859146102dc578063bedfa46e146102be578063c2ca42fb14610283578063c45a01551461023e578063d0dc306a14610222578063d526082f14610205578063e2eb41ff1461013c5763fb41afc51461011b57600080fd5b3461013757600036600319011261013757602060405160058152f35b600080fd5b34610137576020366003190112610137576004356001600160a01b03811690819003610137576000526000602052610160604060002060ff815463ffffffff600161ffff94015491604051948282168652828260201c166020870152828260401c166040870152828260601c166060870152808260801c1660808701528160901c1660a0860152838160a01c1660c0860152818160a81c1660e086015260c81c1661010084015264ffffffffff60d81b8160d81b1661012084015260281c161515610140820152f35b346101375760003660031901126101375760206040516103e88152f35b3461013757600036600319011261013757602060405160648152f35b34610137576000366003190112610137576040517f00000000000000000000000000000000000000000000000000000000000000006001600160a01b03168152602090f35b346101375760003660031901126101375760206040517f4b7262b32c893997175df12be36b694d333bf91e290ad5aab5c22738f1008cdc8152f35b34610137576000366003190112610137576020600554604051908152f35b34610137576000366003190112610137576040517f00000000000000000000000000000000000000000000000000000000000000006001600160a01b03168152602090f35b34610137576020366003190112610137576004356001548110156101375761034a602091611546565b905460405160039290921b1c6001600160a01b03168152f35b34610137576020366003190112610137576004356000526004602052602060ff604060002054166040519015158152f35b346101375760203660031901126101375760043564ffffffffff60d81b811680910361013757600052600260205260a060406000205460ff63ffffffff91604051926001600160401b0382168452808260401c166020850152808260601c1660408501528160801c166060840152831c1615156080820152f35b3461013757366003190161020081126101375760e0136101375760e4356001600160401b03811161013757610447903690600401611519565b60e036610103190112610137576101e4356001600160401b03811161013757610474903690600401611519565b909261047e61162e565b6001600160a01b0361048e611644565b6001600160a01b039092169116148015611005575b8015610fed575b610fdb576104b6611617565b6101043593906001600160e01b031985168503610137576001600160e01b0319858116911614801590610fc2575b610fb05760c4356001600160401b0381168091036101375742118015610f93575b610f8157601a60ff61051561165b565b16118015610f6d575b610f5b576105339161052e6116ab565b611c51565b6001600160a01b0361054361162e565b166001600160a01b0390911603610f515761012435906001600160a01b038216820361013757610144359360ff8516850361013757610164359360ff8516850361013757610184359560ff87168703610137576101a4356001600160d81b031981169003610137576101c4356001600160401b03811681036101375760ff6001600160401b03926106aa97604051957f4b7262b32c893997175df12be36b694d333bf91e290ad5aab5c22738f1008cdc602088015263ffffffff60e01b16604087015260018060a01b0316606086015216608084015260ff871660a084015260ff881660c084015264ffffffffff60d81b6101a4351660e084015216610100820152610100815261065381611598565b60208151910120604051602081019161190160f01b83527f000000000000000000000000000000000000000000000000000000000000000060228301526042820152604281526106a28161157d565b519020611c51565b6001600160a01b036106ba611644565b166001600160a01b0390911603610f28576106d361162e565b6001600160a01b036106e3611644565b166001600160a01b039091161015610f12576106fd61162e565b610705611644565b905b61070f611617565b916040519263ffffffff60e01b1660208401526bffffffffffffffffffffffff19809260601b16602484015260601b166038820152602c81528060608101106001600160401b03606083011117610cd65760608101604052805160208201209081600052600460205260ff60406000205416610eff575060005260046020526040600020600160ff198254161790556064359060ff82168203610137576084359260ff841684036101375760ff80928161082d9681604051976107d18961157d565b1687521660208601521660408401521660608201527f00000000000000000000000000000000000000000000000000000000000000007f00000000000000000000000000000000000000000000000000000000000000006118d8565b805115610eed576103fc606082015160021b169060208101511515600014610ed457506001925b61086461085f61162e565b611800565b61086f61085f611644565b9061089561087b61165b565b825460ff60a01b191660a09190911b60ff60a01b16178255565b6108ba6108a061166b565b835460ff60a01b191660a09190911b60ff60a01b16178355565b6001600160d81b03196108cb61167c565b16610eb2575b6001600160d81b03196108e2611693565b16610e90575b60ff8616600103610d155763ffffffff9061092d61090b83835460201c166115d5565b825467ffffffff00000000191660209190911b67ffffffff0000000016178255565b61ffff61095e61094282845460801c166117d7565b835461ffff60801b191660809190911b61ffff60801b16178355565b815490808260801c169160901c168111610cf5575b50805482610983878284166115ff565b169063ffffffff19161790556109c66109a182845460401c166115d5565b83546bffffffff0000000000000000191660409190911b63ffffffff60401b16178355565b81549080821685826109d7826115ea565b16821115610cec576109e8916117ea565b169063ffffffff61ffff60801b011916179055610a0b610a0661167c565b611d80565b60055492610a17611617565b610a1f61162e565b610a27611644565b91610a3061165b565b91610a3961166b565b865115610caa5760ff60f81b60208801511692865115610caa5760ff60f81b6020880151169460405196876101408101106001600160401b036101408a011117610cd657610140880160409081526001600160e01b031990931688526001600160a01b0394851660208901529093169086015260ff918216606086015281166080850152881660a084015260c0830186905260e0830152610100820152426001600160401b0316610120820152600160401b851015610cd65760018501600555610b02856114de565b610cc05781518154602080850151640100000000600160c01b03911b1660e09290921c6001600160c01b0319909116171781556040820151600182018054606085015160ff60a01b60a09190911b166001600160a01b039093166001600160a81b0319909116179190911781556001600160401b039161012091600291906080860151815460ff60b01b60a089015160b01b1661ffff60b81b60c08a015160b81b169060ff60c81b60e08b015160301c169260ff60d01b6101008c015160281c169460ff60a81b9060a81b169065ffffffffffff60a81b19161717171717905501920151166001600160401b0319825416179055610bfe611617565b92610c0761162e565b91610c10611644565b93805115610caa57602060ff60f81b9101511692815115610caa57602091820151604080516001600160a01b03978816815260ff909a168a85015289019390935260608801939093526001600160f81b0319919091166080870152949116916001600160e01b0319169083907fc2c8e9f13259a0acc89ec618f20f3d6c0efbdc80a88ed62416e0b70fe03d3dd09060a090a4604051908152f35b634e487b7160e01b600052603260045260246000fd5b634e487b7160e01b600052600060045260246000fd5b634e487b7160e01b600052604160045260246000fd5b505060646109e8565b815461ffff60901b191660909190911b61ffff60901b1617815587610973565b9060ff8616600203610dff5763ffffffff90610d3961090b83835460201c166115d5565b61ffff610d4e61094282845460801c166117d7565b815490808260801c169160901c168111610ddf575b50805482610d73878284166115ff565b169063ffffffff1916179055610d916109a182845460401c166115d5565b8154908082168582610da2826115ea565b16821115610dd657610db3916117ea565b169063ffffffff61ffff60801b011916179055610dd1610a06611693565b610a0b565b50506064610db3565b815461ffff60901b191660909190911b61ffff60901b1617815587610d63565b610e1e610e4992610e3e63ffffffff91610e1e83825460601c166115d5565b815463ffffffff60601b191660609190911b63ffffffff60601b16179055565b825460601c166115d5565b610e59610e5461167c565b611d23565b610e61611693565b6001600160d81b0319610e7261167c565b6001600160d81b0319909216911614610a0b57610dd1610e54611693565b610e98611693565b600183019060d81c64ffffffffff198254161790556108e8565b610eba61167c565b600182019060d81c64ffffffffff198254161790556108d1565b6040015115610ee65760025b92610854565b6000610ee0565b6040516313f43ddd60e31b8152600490fd5b606060049162560ff960e81b8282015201fd5b610f1a611644565b610f2261162e565b90610707565b6024610f32611644565b604051639a7d38d960e01b81526001600160a01b039091166004820152fd5b6024610f3261162e565b60405163d8601fb160e01b8152600490fd5b50601a60ff610f7a61166b565b161161051e565b604051630407b05b60e31b8152600490fd5b506101c4356001600160401b038116809103610137574211610505565b6040516312741a6f60e31b8152600490fd5b506001600160e01b0319610fd4611617565b16156104e4565b604051631062841d60e31b8152600490fd5b506001600160a01b03610ffe611644565b16156104aa565b506001600160a01b0361101661162e565b16156104a3565b346101375760203660031901126101375760043560055481101561013757611047610140916114de565b5080549060018060a01b039060018101546001600160401b03600260ff60f81b9301541692806040519563ffffffff60e01b8160e01b16875260201c1660208601528116604085015260ff8160a01c16606085015260ff8160a81c16608085015260ff8160b01c1660a085015261ffff8160b81c1660c0850152818160301b1660e085015260281b16610100830152610120820152f35b34610137576000366003190112610137576020600354604051908152f35b346101375760e03660031901126101375760206111176116ab565b604051908152f35b346101375760a03660031901126101375760043563ffffffff808216918281036101375760243560ff811692838203610137576044359060ff8216809203610137576064359260ff8416809403610137576084356001600160d81b031981169586820361013757601a8811610f5b5761119733611800565b9283548a868260c81c1614611362576112136040516111b58161157d565b88815289602082015260026040820152600060608201527f00000000000000000000000000000000000000000000000000000000000000007f00000000000000000000000000000000000000000000000000000000000000006118d8565b9150505115610eed576112829260c81b63ffffffff60c81b1663ffffffff60a81b61124e63ffffffff60c81b198416831760a81c89166115d5565b60ff60a01b1967ffffffffffffffff60a81b199094169290921760a89290921b16171660a09190911b60ff60a01b16178355565b856112c8575b5050506040519384526020840152604083015260608201527f53456ba69ca6250f2600cfb813143816786e4bb9f98ee4ca0310533d2d871fdf60803392a3005b60016112e592018160d81c64ffffffffff19825416179055611bda565b908154906001600160401b0360058184160181811161134c57169063ffffffff60801b906113249067ffffffffffffffff198516841760801c166115d5565b60801b169173ffffffff0000000000000000ffffffffffffffff191617179055858080611288565b634e487b7160e01b600052601160045260246000fd5b604051630f905f5960e11b8152600490fd5b34610137576000366003190112610137576020604051600a8152f35b34610137576000366003190112610137576020604051601e8152f35b34610137576000366003190112610137576020604051601a8152f35b3461013757602036600319011261013757600435600354811015610137576113f160209161149f565b90549060031b1c60d81b6040519064ffffffffff60d81b168152f35b346101375760003660031901126101375760206040517f00000000000000000000000000000000000000000000000000000000000000008152f35b34610137576000366003190112610137576020600154604051908152f35b34610137576000366003190112610137576020907f00000000000000000000000000000000000000000000000000000000000000008152f35b90600354821015610caa576003600052600560068084047fc2575a0e9e593c00f959f8c92f12db2869c3395a3b0502d05e2516446f71f85b0193060290565b600554811015610caa576003906005600052027f036b6384b5eca791c62761152d0c79bb0604c104a5fb6f4eb0703f3154bb3db00190600090565b9181601f84011215610137578235916001600160401b038311610137576020838186019501011161013757565b600154811015610caa5760016000527fb10e2d527612073b26eecdfd717e6a320cf44b4afac2b0732d9fcbe2b7fa0cf60190600090565b608081019081106001600160401b03821117610cd657604052565b61012081019081106001600160401b03821117610cd657604052565b90601f801991011681019081106001600160401b03821117610cd657604052565b90600163ffffffff8093160191821161134c57565b9063ffffffff80921660640191821161134c57565b91909163ffffffff8080941691160191821161134c57565b6004356001600160e01b0319811681036101375790565b6024356001600160a01b03811681036101375790565b610124356001600160a01b03811681036101375790565b60443560ff811681036101375790565b6101443560ff811681036101375790565b60a4356001600160d81b0319811681036101375790565b6101a4356001600160d81b0319811681036101375790565b60043563ffffffff60e01b8116809103610137576024356001600160a01b038116908190036101375760443560ff81168091036101375760643560ff81168091036101375760843560ff81168091036101375760a4359164ffffffffff60d81b83168093036101375760c435936001600160401b038516809503610137576040519560208701977f4b7262b32c893997175df12be36b694d333bf91e290ad5aab5c22738f1008cdc895260408801526060870152608086015260a085015260c084015260e08301526101009081830152815261178681611598565b519020604051602081019161190160f01b83527f000000000000000000000000000000000000000000000000000000000000000060228301526042820152604281526117d18161157d565b51902090565b90600161ffff8093160191821161134c57565b63ffffffff918216908216039190821161134c57565b9060018060a01b038092169182600052600060205260406000209260018401805460ff8160281c1615611834575b50505050565b855463ffffffff19166103e817865565ff0000000000191665010000000000179055600154600160401b811015610cd6578060016118759201600155611546565b909283549160031b92831b921b19161790553880808061182e565b6040519061189d8261157d565b60006060838281528260208201528260408201520152565b60005b8381106118c85750506000910152565b81810151838201526020016118b8565b919290926118e4611890565b506003908160ff82511611611bae57602090818101928060ff85511611611b8257604091828101908260ff83511611611b5957606081019260ff84511611611b2e5760ff905116945190519660c06004935160061b1691845190858201936001600160401b039483811086821117611b19578752600183528783019a88368d37600099845115611b065792601f9695928b959260f06119cb9660fc60ff60f81b9560021b1617918b1b16171760f81b16841a8c536064819d89519d8e95869485936349a6837560e11b85528c8501528c6024850152518092816044860152858501906118b5565b88199801881681010301916001600160a01b03165afa978815611afc578698611a64575b505050856119fb611890565b946001825103611a5457815115611a415750908360079493920151928360f81c906001821615158752600282161515908701521615159084015260fb1c16606082015290565b634e487b7160e01b815260328352602490fd5b835163bd5d6ffb60e01b81528390fd5b90919297503d8087833e611a7881836115b4565b8101908581830312611af457805190838211611af857019080601f83011215611af4578151928311611ae157611ab786865195601f86011601856115b4565b828452858383010111611add5790611ad4918580850191016118b5565b943880806119ef565b8580fd5b634e487b7160e01b875260418952602487fd5b8680fd5b8780fd5b84513d88823e3d90fd5b634e487b7160e01b8b526032885260248bfd5b604187634e487b7160e01b6000525260246000fd5b83516339d666cd60e01b815260048082018790526024820152630624f70760e41b6044820152606490fd5b606485848651916339d666cd60e01b83526004830152602482015262624d7960e81b6044820152fd5b6040516339d666cd60e01b815260048082018590526024820152630614f70760e41b6044820152606490fd5b6040516339d666cd60e01b8152602060048201526024810183905262614d7960e81b6044820152606490fd5b9064ffffffffff60d81b82166000526002602052604060002091825460ff8160a01c1615611c06575050565b60ff60a01b1916600160a01b178355600354600160401b811015610cd657806001611c34920160035561149f565b64ffffffffff829392549160031b9260d81c831b921b1916179055565b91604103611d1c57602081013591604082013560001a601b8110611cfa575b60ff1690601b82141580611cef575b611ce6577f7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a08411611ce65760209360009360809360405193845286840152356040830152606082015282805260015afa15611cda5760005190565b6040513d6000823e3d90fd5b50505050600090565b50601c821415611c7f565b601b0160ff811115611c7057634e487b7160e01b600052601160045260246000fd5b5050600090565b6001600160d81b0319811615611d7d57611d3c90611bda565b8054906001600160401b03600a8184160181811161134c57611d7b93610e1e9263ffffffff9216906001600160401b0319161780845560601c166115d5565b565b50565b6001600160d81b0319811615611d7d57611d9990611bda565b8054906001600160401b03601e8184160181811161134c57611d7b93611dd89263ffffffff9216906001600160401b0319161780845560401c166115d5565b63ffffffff60401b82549160401b169063ffffffff60401b191617905556fea2646970667358221220b9d0f869d235ecc6d0c1757bea3edff66d6d95a67ded06e2f55ea2e8fab4d01064736f6c63430008180033","SEL":{"bem":"0x8765cf7b","deployFee":"0xeb2a5d2c","protocolFee":"0xb0e21e8a","cpuCount":"0xa94da8a7","createCPU":"0x47f9b5fd","balanceOf20":"0x70a08231","allowance":"0xdd62ed3e","decimals":"0x313ce567","approve":"0x095ea7b3","balanceOf1155":"0x00fdd58e","mintPrice":"0x6817c76c","mint":"0x1b2ef1ca","transistors":"0x6fbd1719","TAPEOUT_FEE":"0xadfb2b69","tapeout":"0x7bd3ac1d","evalCircuit":"0x934d06ea","judgeCircuitId":"0x00b173ce"},"TOPICS":{"CPUCreated":"0x2e8868f18a1eaf0222b5b09484fdf12163e9741393f8457cd79d2ae42b2d2290","TapedOut":"0xc11215e417669c143c8a07aeb778034c0a0a85ebdf305d64a629b19a7a9ce031"}};
+
+const qs = new URLSearchParams(location.search);
+const TARGET_CHAIN_ID = Number(qs.get("chainId") || EMBED.defaultChainId);
+const FACTORY = (qs.get("factory") || EMBED.defaultFactory);
+const EXPLORER = EMBED.explorer;
+const STORAGE_KEY = "blade_deploy_state_" + TARGET_CHAIN_ID + "_" + FACTORY.toLowerCase();
+
+const state = {
+  account: null,
+  bemAddr: null,
+  bemDecimals: 8,
+  deployFee: 0n,
+  protocolFee: 0n,
+  tapeoutFee: 1300000000000000n, // 0.0013 OKB default, refreshed live
+  cpu: "",
+  transistors: "",
+  processorNumber: "",
+  circuitId: "",
+  arena: "",
+  txs: {},
+};
+
+const $ = (id) => document.getElementById(id);
+
+// --- Minimal zero-dependency ABI encoder/decoder ---
+function pad32(hexNo0x) { return hexNo0x.padStart(64, "0"); }
+function encUint(n) { return pad32(BigInt(n).toString(16)); }
+function encAddr(a) { return pad32(a.toLowerCase().replace(/^0x/, "")); }
+function utf8Bytes(s) { return new TextEncoder().encode(s); }
+function bytesToHex(u8) { return Array.from(u8, (b) => b.toString(16).padStart(2, "0")).join(""); }
+function encDynamicBytes(hexNo0x) {
+  const byteLen = hexNo0x.length / 2;
+  const padded = hexNo0x.padEnd(Math.ceil(hexNo0x.length / 64) * 64, "0");
+  return encUint(byteLen) + padded;
+}
+function encCreateCPU(name, symbol, story, supply, mintPrice) {
+  const h1 = bytesToHex(utf8Bytes(name));
+  const h2 = bytesToHex(utf8Bytes(symbol));
+  const h3 = bytesToHex(utf8Bytes(story));
+  const d1 = encDynamicBytes(h1);
+  const d2 = encDynamicBytes(h2);
+  const d3 = encDynamicBytes(h3);
+  const off1 = 5 * 32;
+  const off2 = off1 + d1.length / 2;
+  const off3 = off2 + d2.length / 2;
+  return EMBED.SEL.createCPU + encUint(off1) + encUint(off2) + encUint(off3) + encUint(supply) + encUint(mintPrice) + d1 + d2 + d3;
+}
+function encTapeout(netlistHex, nIn, nOut) {
+  const clean = netlistHex.replace(/^0x/, "");
+  const dyn = encDynamicBytes(clean);
+  return EMBED.SEL.tapeout + encUint(3 * 32) + encUint(nIn) + encUint(nOut) + dyn;
+}
+function encEval(circuitId, inputByte) {
+  const bHex = inputByte.toString(16).padStart(2, "0");
+  return EMBED.SEL.evalCircuit + encUint(circuitId) + encUint(2 * 32) + encDynamicBytes(bHex);
+}
+function fmtUnits(val, dec = 18, maxFrac = 6) {
+  const neg = val < 0n;
+  const v = neg ? -val : val;
+  const base = 10n ** BigInt(dec);
+  const whole = v / base;
+  const frac = (v % base).toString().padStart(dec, "0").slice(0, maxFrac).replace(/0+$/, "");
+  return (neg ? "-" : "") + whole.toString() + (frac ? "." + frac : "");
+}
+function txLink(hash) {
+  if (TARGET_CHAIN_ID !== 196) return "<code>" + hash + "</code>";
+  return '<a target="_blank" rel="noopener" href="' + EXPLORER + '/tx/' + hash + '">' + hash.slice(0, 14) + '…</a>';
+}
+function addrLink(addr) {
+  if (TARGET_CHAIN_ID !== 196) return "<code>" + addr + "</code>";
+  return '<a target="_blank" rel="noopener" href="' + EXPLORER + '/address/' + addr + '">' + addr + '</a>';
+}
+function setBadge(id, cls, text) { const el = $(id); el.className = "badge " + cls; el.textContent = text; }
+
+
+// --- Wallet discovery: EIP-6963 (TapeTape's Square browser announces name "TapeTape", rdns "org.tapetape") + legacy injected ---
+const discovered = [];
+window.addEventListener("eip6963:announceProvider", (e) => {
+  const d = e && e.detail;
+  if (d && d.info && d.provider && !discovered.some((x) => x.provider === d.provider)) discovered.push(d);
+});
+try { window.dispatchEvent(new Event("eip6963:requestProvider")); } catch {}
+let activeProvider = null;
+function WP() { return activeProvider || window.ethereum; }
+function walletChoices() {
+  const out = [];
+  const isTT = (i) => String(i.rdns || "").toLowerCase() === "org.tapetape" || String(i.name || "").toLowerCase() === "tapetape";
+  for (const d of discovered) out.push({ name: isTT(d.info) ? "TapeTape" : (d.info.name || "Wallet"), provider: d.provider, tape: isTT(d.info) });
+  const eth = window.ethereum;
+  const legacy = eth && Array.isArray(eth.providers) ? eth.providers : (eth ? [eth] : []);
+  for (const p of legacy) {
+    if (out.some((o) => o.provider === p)) continue;
+    out.push({ name: p.isOkxWallet ? "OKX Wallet" : p.isMetaMask ? "MetaMask" : "Browser wallet", provider: p });
+  }
+  if (window.okxwallet && !out.some((o) => o.provider === window.okxwallet)) out.push({ name: "OKX Wallet", provider: window.okxwallet });
+  out.sort((a, b) => (b.tape ? 1 : 0) - (a.tape ? 1 : 0));
+  return out;
+}
+function chooseWallet() {
+  const choices = walletChoices();
+  if (choices.length === 0) return Promise.reject(new Error("No wallet detected (install OKX Wallet or MetaMask, or open this page in TapeTape's Square browser)."));
+  if (choices.length === 1) return Promise.resolve(choices[0]);
+  return new Promise((resolve) => {
+    const box = $("walletPicker"), list = $("walletPickerList");
+    list.innerHTML = "";
+    box.style.display = "block";
+    $("walletPickerNote").textContent = "Several wallets found. Pick the one that holds your BEM and OKB.";
+    for (const c of choices) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = c.tape ? "" : "sec";
+      b.textContent = (c.tape ? "TapeTape Connect" : c.name);
+      b.dataset.wallet = c.tape ? "tapetape" : c.name;
+      b.onclick = () => { box.style.display = "none"; resolve(c); };
+      list.appendChild(b);
+    }
+  });
+}
+
+// --- Provider helpers ---
+async function ethCall(to, data) {
+  return WP().request({ method: "eth_call", params: [{ to, data }, "latest"] });
+}
+async function sendTx(tx) {
+  const hash = await WP().request({ method: "eth_sendTransaction", params: [{ from: state.account, ...tx }] });
+  for (let i = 0; i < 120; i++) {
+    const r = await WP().request({ method: "eth_getTransactionReceipt", params: [hash] });
+    if (r) {
+      if (r.status === "0x0" || r.status === 0) throw new Error("Transaction reverted: " + hash);
+      return r;
+    }
+    await new Promise((res) => setTimeout(res, 1000));
+  }
+  throw new Error("Timed out waiting for receipt: " + hash);
+}
+
+// --- Persistence & UI sync ---
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      cpu: state.cpu, transistors: state.transistors, processorNumber: state.processorNumber,
+      circuitId: state.circuitId, arena: state.arena, txs: state.txs
+    }));
+  } catch {}
+}
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    for (const k of ["cpu", "transistors", "processorNumber", "circuitId", "arena"]) {
+      if (s[k]) state[k] = String(s[k]);
+    }
+    if (s.txs && typeof s.txs === "object") state.txs = s.txs;
+  } catch {}
+}
+function syncInputsToUI() {
+  $("inCpu").value = state.cpu;
+  $("inTrans").value = state.transistors;
+  $("inProcNum").value = state.processorNumber;
+  $("inCircuitId").value = state.circuitId;
+  $("inArena").value = state.arena;
+
+  const connected = !!state.account;
+  $("btnRefresh").disabled = !connected;
+  $("btnStep1").disabled = !connected;
+  $("btnStep2").disabled = !(connected && state.cpu && state.transistors);
+  $("btnStep3").disabled = !(connected && state.cpu);
+  $("btnStep4").disabled = !(connected && state.cpu && state.circuitId);
+  $("btnStep5").disabled = !(connected && state.cpu && state.circuitId && state.arena);
+  $("btnCopy").disabled = !(state.cpu && state.circuitId && state.arena);
+
+  if (state.cpu) setBadge("badge1", "ok", "Ready / Done");
+  if (state.circuitId) setBadge("badge3", "ok", "Circuit #" + state.circuitId);
+  if (state.arena) setBadge("badge4", "ok", "Deployed");
+
+  const tapeName = (state.circuitId && state.processorNumber !== "")
+    ? (state.circuitId + ".2." + state.processorNumber + ".tape") : "";
+  $("outJson").textContent = JSON.stringify({
+    chainId: TARGET_CHAIN_ID,
+    factory: FACTORY,
+    cpu: state.cpu || null,
+    transistors: state.transistors || null,
+    processorNumber: state.processorNumber === "" ? null : Number(state.processorNumber),
+    circuitId: state.circuitId === "" ? null : Number(state.circuitId),
+    tapeName: tapeName || null,
+    arena: state.arena || null,
+    txs: state.txs,
+  }, null, 2);
+}
+
+for (const [id, key] of [["inCpu","cpu"],["inTrans","transistors"],["inProcNum","processorNumber"],["inCircuitId","circuitId"],["inArena","arena"]]) {
+  $(id).addEventListener("input", (e) => {
+    state[key] = e.target.value.trim();
+    saveState();
+    syncInputsToUI();
+  });
+}
+
+async function refreshBalances() {
+  if (!state.account) return;
+  const [okbHex, bemHex, depFeeHex, protoFeeHex] = await Promise.all([
+    WP().request({ method: "eth_getBalance", params: [state.account, "latest"] }),
+    ethCall(FACTORY, EMBED.SEL.bem),
+    ethCall(FACTORY, EMBED.SEL.deployFee),
+    ethCall(FACTORY, EMBED.SEL.protocolFee),
+  ]);
+  state.bemAddr = "0x" + bemHex.slice(-40);
+  state.deployFee = BigInt(depFeeHex);
+  state.protocolFee = BigInt(protoFeeHex);
+
+  const [decHex, bemBalHex] = await Promise.all([
+    ethCall(state.bemAddr, EMBED.SEL.decimals),
+    ethCall(state.bemAddr, EMBED.SEL.balanceOf20 + encAddr(state.account)),
+  ]);
+  state.bemDecimals = Number(BigInt(decHex));
+  const okbBal = BigInt(okbHex);
+  const bemBal = BigInt(bemBalHex);
+
+  $("valAccount").textContent = state.account;
+  $("valOkb").textContent = fmtUnits(okbBal, 18, 6) + " OKB";
+  $("valBem").textContent = fmtUnits(bemBal, state.bemDecimals, 4) + " BEM";
+  $("feeCpu").textContent = fmtUnits(state.deployFee, state.bemDecimals, 4) + " BEM";
+  $("feeMint").textContent = fmtUnits(state.protocolFee, state.bemDecimals, 4) + " BEM";
+  const needBem = state.deployFee + state.protocolFee;
+  $("valEst").textContent = fmtUnits(needBem, state.bemDecimals, 4) + " BEM + ~0.00136 OKB";
+
+  if (state.cpu) {
+    try {
+      const tfHex = await ethCall(state.cpu, EMBED.SEL.TAPEOUT_FEE);
+      state.tapeoutFee = BigInt(tfHex);
+      $("feeTapeout").textContent = fmtUnits(state.tapeoutFee, 18, 6) + " OKB";
+    } catch {}
+  }
+
+  if (bemBal < needBem && !state.cpu) {
+    $("connectStatus").innerHTML = '<span style="color:var(--warn)">Wallet connected, but BEM balance (' + fmtUnits(bemBal, state.bemDecimals, 4) + ' BEM) is below ' + fmtUnits(needBem, state.bemDecimals, 4) + ' BEM needed for Step 1 + Step 2.</span>';
+  } else {
+    $("connectStatus").textContent = "Ready on chainId " + TARGET_CHAIN_ID + ". Run steps 1 → 5 in order.";
+  }
+}
+
+$("btnConnect").addEventListener("click", async () => {
+  try {
+    const chosen = await chooseWallet();
+    activeProvider = chosen.provider;
+    const accounts = await WP().request({ method: "eth_requestAccounts" });
+    state.account = accounts[0];
+
+    const targetHex = "0x" + TARGET_CHAIN_ID.toString(16);
+    const curChain = await WP().request({ method: "eth_chainId" });
+    if (curChain.toLowerCase() !== targetHex.toLowerCase()) {
+      try {
+        await WP().request({ method: "wallet_switchEthereumChain", params: [{ chainId: targetHex }] });
+      } catch (swErr) {
+        if (TARGET_CHAIN_ID === 196) {
+          await WP().request({
+            method: "wallet_addEthereumChain",
+            params: [{
+              chainId: "0xc4",
+              chainName: "X Layer Mainnet",
+              nativeCurrency: { name: "OKB", symbol: "OKB", decimals: 18 },
+              rpcUrls: [EMBED.defaultRpc, "https://xlayerrpc.okx.com"],
+              blockExplorerUrls: [EXPLORER],
+            }],
+          });
+        } else { throw swErr; }
+      }
+    }
+    setBadge("netBadge", "ok", "Connected · Chain " + TARGET_CHAIN_ID);
+    await refreshBalances();
+    syncInputsToUI();
+  } catch (e) {
+    setBadge("netBadge", "err", "Error");
+    $("connectStatus").textContent = "Connect failed: " + (e.message || e);
+  }
+});
+
+$("btnRefresh").addEventListener("click", () => refreshBalances().catch((e) => { $("connectStatus").textContent = e.message; }));
+$("btnReset").addEventListener("click", () => {
+  localStorage.removeItem(STORAGE_KEY);
+  state.cpu = state.transistors = state.processorNumber = state.circuitId = state.arena = "";
+  state.txs = {};
+  setBadge("badge1", "", "Pending"); setBadge("badge2", "", "Pending");
+  setBadge("badge3", "", "Pending"); setBadge("badge4", "", "Pending"); setBadge("badge5", "", "Pending");
+  syncInputsToUI();
+});
+
+// STEP 1: Approve BEM + createCPU
+$("btnStep1").addEventListener("click", async () => {
+  try {
+    setBadge("badge1", "warn", "Running…");
+    const allowHex = await ethCall(state.bemAddr, EMBED.SEL.allowance + encAddr(state.account) + encAddr(FACTORY));
+    if (BigInt(allowHex) < state.deployFee) {
+      $("status1").textContent = "Approving " + fmtUnits(state.deployFee, state.bemDecimals, 4) + " BEM for CircuitFactory…";
+      const rApp = await sendTx({ to: state.bemAddr, data: EMBED.SEL.approve + encAddr(FACTORY) + encUint(state.deployFee) });
+      state.txs.approveFactory = rApp.transactionHash;
+    }
+    $("status1").textContent = "Sending createCPU(BLADE CIRCUIT, BLADE)...…";
+    const d = EMBED.cpuDefaults;
+    const callData = encCreateCPU(d.name, d.symbol, d.story, d.supply, d.mintPrice);
+    const rCpu = await sendTx({ to: FACTORY, data: callData });
+    state.txs.createCPU = rCpu.transactionHash;
+
+    const log = (rCpu.logs || []).find((l) => l.topics && l.topics[0] && l.topics[0].toLowerCase() === EMBED.TOPICS.CPUCreated.toLowerCase());
+    if (!log) throw new Error("CPUCreated event not found in receipt logs");
+    state.cpu = "0x" + log.topics[1].slice(-40);
+    state.transistors = "0x" + log.topics[2].slice(-40);
+    const countHex = await ethCall(FACTORY, EMBED.SEL.cpuCount);
+    state.processorNumber = String(BigInt(countHex) - 1n);
+
+    saveState();
+    await refreshBalances();
+    syncInputsToUI();
+    setBadge("badge1", "ok", "Done · CPU #" + state.processorNumber);
+    $("status1").innerHTML = "Created CPU #" + state.processorNumber + ": " + addrLink(state.cpu) + " (tx " + txLink(rCpu.transactionHash) + ")";
+  } catch (e) {
+    setBadge("badge1", "err", "Failed");
+    $("status1").textContent = "Step 1 failed: " + (e.message || e);
+  }
+});
+
+// STEP 2: Approve BEM + mint 133 NAND
+$("btnStep2").addEventListener("click", async () => {
+  try {
+    setBadge("badge2", "warn", "Running…");
+    const need = BigInt(EMBED.circuit.gateCount);
+    const balHex = await ethCall(state.transistors, EMBED.SEL.balanceOf1155 + encAddr(state.account) + encUint(0));
+    const cur = BigInt(balHex);
+    if (cur >= need) {
+      setBadge("badge2", "ok", "Already have " + cur + " NAND");
+      $("status2").textContent = "Skipped mint — wallet already holds " + cur + " NAND.";
+      return;
+    }
+    const toMint = need - cur;
+    const mpHex = await ethCall(state.transistors, EMBED.SEL.mintPrice);
+    const pfHex = await ethCall(state.transistors, EMBED.SEL.protocolFee);
+    const costBem = BigInt(mpHex) * toMint + BigInt(pfHex);
+
+    const allowHex = await ethCall(state.bemAddr, EMBED.SEL.allowance + encAddr(state.account) + encAddr(state.transistors));
+    if (BigInt(allowHex) < costBem) {
+      $("status2").textContent = "Approving " + fmtUnits(costBem, state.bemDecimals, 4) + " BEM for Transistors…";
+      const rApp = await sendTx({ to: state.bemAddr, data: EMBED.SEL.approve + encAddr(state.transistors) + encUint(costBem) });
+      state.txs.approveTransistors = rApp.transactionHash;
+    }
+    $("status2").textContent = "Minting " + toMint + " NAND transistors…";
+    const rMint = await sendTx({ to: state.transistors, data: EMBED.SEL.mint + encUint(0) + encUint(toMint) });
+    state.txs.mintNand = rMint.transactionHash;
+
+    saveState();
+    await refreshBalances();
+    syncInputsToUI();
+    setBadge("badge2", "ok", "Minted " + toMint + " NAND");
+    $("status2").innerHTML = "Minted " + toMint + " NAND (tx " + txLink(rMint.transactionHash) + ")";
+  } catch (e) {
+    setBadge("badge2", "err", "Failed");
+    $("status2").textContent = "Step 2 failed: " + (e.message || e);
+  }
+});
+
+// STEP 3: tapeout BladeDuelJudge
+$("btnStep3").addEventListener("click", async () => {
+  try {
+    setBadge("badge3", "warn", "Running…");
+    const tfHex = await ethCall(state.cpu, EMBED.SEL.TAPEOUT_FEE);
+    state.tapeoutFee = BigInt(tfHex);
+    $("status3").textContent = "Taping out BladeDuelJudge (" + fmtUnits(state.tapeoutFee, 18, 6) + " OKB)…";
+    const data = encTapeout(EMBED.circuit.netlist, EMBED.circuit.nIn, EMBED.circuit.nOut);
+    const rTape = await sendTx({ to: state.cpu, data, value: "0x" + state.tapeoutFee.toString(16) });
+    state.txs.tapeout = rTape.transactionHash;
+
+    const log = (rTape.logs || []).find((l) => l.topics && l.topics[0] && l.topics[0].toLowerCase() === EMBED.TOPICS.TapedOut.toLowerCase());
+    if (!log) throw new Error("TapedOut event not found in receipt logs");
+    state.circuitId = String(BigInt(log.topics[1]));
+
+    saveState();
+    await refreshBalances();
+    syncInputsToUI();
+    setBadge("badge3", "ok", "Circuit #" + state.circuitId);
+    $("status3").innerHTML = "Taped out Circuit #" + state.circuitId + " (tx " + txLink(rTape.transactionHash) + ")";
+  } catch (e) {
+    setBadge("badge3", "err", "Failed");
+    $("status3").textContent = "Step 3 failed: " + (e.message || e);
+  }
+});
+
+// STEP 4: Deploy BladeCircuitArena
+$("btnStep4").addEventListener("click", async () => {
+  try {
+    setBadge("badge4", "warn", "Deploying…");
+    $("status4").textContent = "Deploying BladeCircuitArena(factory, cpu, circuitId)…";
+    const ctorArgs = encAddr(FACTORY) + encAddr(state.cpu) + encUint(state.circuitId);
+    const deployData = EMBED.arenaBytecode + ctorArgs;
+    const rDep = await sendTx({ data: deployData });
+    state.txs.deployArena = rDep.transactionHash;
+    state.arena = rDep.contractAddress;
+    if (!state.arena) throw new Error("No contractAddress in receipt");
+
+    saveState();
+    await refreshBalances();
+    syncInputsToUI();
+    setBadge("badge4", "ok", "Deployed");
+    $("status4").innerHTML = "Deployed BladeCircuitArena at " + addrLink(state.arena) + " (tx " + txLink(rDep.transactionHash) + ")";
+  } catch (e) {
+    setBadge("badge4", "err", "Failed");
+    $("status4").textContent = "Step 4 failed: " + (e.message || e);
+  }
+});
+
+// STEP 5: Free eth_call verification
+$("btnStep5").addEventListener("click", async () => {
+  try {
+    setBadge("badge5", "warn", "Verifying…");
+    // Valid duel: A=2-0 (2,0), B=1-2 (1,2) -> inputByte = 2 | (0<<2) | (1<<4) | (2<<6) = 0x92
+    const out1Hex = await ethCall(state.cpu, encEval(state.circuitId, 0x92));
+    const b1 = parseInt(out1Hex.slice(130, 132), 16);
+    const valid1 = Boolean(b1 & 1), winA1 = Boolean(b1 & 2), delta1 = ((b1 >> 3) & 7) * 4;
+    // Invalid duel: A=2-2 (2,2), B=2-0 (2,0) -> inputByte = 2 | (2<<2) | (2<<4) | (0<<6) = 0x2a
+    const out2Hex = await ethCall(state.cpu, encEval(state.circuitId, 0x2a));
+    const b2 = parseInt(out2Hex.slice(130, 132), 16);
+    const valid2 = Boolean(b2 & 1);
+    // Check Arena.judgeCircuitId()
+    const cidHex = await ethCall(state.arena, EMBED.SEL.judgeCircuitId);
+    const arenaCid = String(BigInt(cidHex));
+
+    if (!valid1 || !winA1 || delta1 !== 20 || valid2 || arenaCid !== String(state.circuitId)) {
+      throw new Error("Verification mismatch: out1=0x" + b1.toString(16) + " out2=0x" + b2.toString(16) + " arenaCid=" + arenaCid);
+    }
+    setBadge("badge5", "ok", "Verified ✔");
+    $("status5").textContent = "PASS ✔ ICPU.eval(2-0 vs 1-2) => valid=true, winA=true, +20 ELO; ICPU.eval(2-2 vs 2-0) => valid=false; Arena.judgeCircuitId() == " + arenaCid + ".";
+    syncInputsToUI();
+  } catch (e) {
+    setBadge("badge5", "err", "Failed");
+    $("status5").textContent = "Verification failed: " + (e.message || e);
+  }
+});
+
+$("btnCopy").addEventListener("click", async () => {
+  await navigator.clipboard.writeText($("outJson").textContent);
+  $("btnCopy").textContent = "Copied!";
+  setTimeout(() => { $("btnCopy").textContent = "Copy Deployment JSON"; }, 1500);
+});
+
+loadState();
+syncInputsToUI();
+</script>
+</body>
+</html>
