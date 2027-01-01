@@ -5120,6 +5120,17 @@ requestAnimationFrame(loop);
       <label style="margin-top:6px;display:block;">Opponent's Signed Commit (paste here to settle)</label>
       <textarea id="ocOppSig" rows="3" placeholder='Paste opponent JSON { "commit": ..., "signature": ... }'></textarea>
       <div id="ocDuelStatus" class="bc-ch-note">Optional: offline play &amp; TapeTape bot work without any wallet.</div>
+      <details style="margin-top:10px">
+        <summary style="cursor:pointer;font-size:12px">📅 Record a Daily Fight on chain</summary>
+        <div class="bc-ch-row" style="margin-top:6px">
+          <div style="flex:1"><label>Day (YYYYMMDD)</label><input id="ocDailyDay" maxlength="8" placeholder="20270101" /></div>
+          <div style="flex:1"><label>Score (Bo3)</label><select id="ocDailyScore"><option value="2,0">Win 2-0</option><option value="2,1">Win 2-1</option><option value="1,2">Loss 1-2</option><option value="0,2">Loss 0-2</option></select></div>
+          <div style="flex:1"><label>Fighter # (0-26)</label><input id="ocDailyFighter" type="number" min="0" max="26" value="0" /></div>
+          <div style="flex:1"><label>Clan Tag (opt)</label><input id="ocDailyClan" maxlength="5" placeholder="TAPE" /></div>
+        </div>
+        <button id="ocBtnDaily" class="act" type="button">Record Daily On X Layer</button>
+        <div id="ocDailyStatus" class="bc-ch-note"></div>
+      </details>
     </div>
     <div id="bcTabBoard" class="bc-ch-panel">
       <div class="bc-ch-row"><button id="ocBtnLoadBoard" class="act" type="button">Refresh On-Chain Rankings</button></div>
@@ -5151,6 +5162,17 @@ requestAnimationFrame(loop);
     dewebName: "",
   };
   window.BLADE_ONCHAIN_CONFIG = ONCHAIN_CONFIG;
+  // Local testing only: on localhost, ?rpc= and ?arena=/?cpu=/?circuitId= can point at a local node.
+  try {
+    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+      const lq = new URLSearchParams(location.search);
+      if (lq.get("rpc")) ONCHAIN_CONFIG.rpcUrl = lq.get("rpc");
+      if (lq.get("arena")) ONCHAIN_CONFIG.arena = lq.get("arena");
+      if (lq.get("cpu")) ONCHAIN_CONFIG.cpu = lq.get("cpu");
+      if (lq.get("circuitId")) ONCHAIN_CONFIG.circuitId = Number(lq.get("circuitId"));
+      if (lq.get("chainId")) ONCHAIN_CONFIG.chainId = Number(lq.get("chainId"));
+    }
+  } catch {}
 
   const qs = new URLSearchParams(location.search);
   const btn = document.getElementById("bcChainBtn");
@@ -5494,18 +5516,171 @@ requestAnimationFrame(loop);
     } catch (e) { out.textContent = "Sign error: " + (e.message || e); }
   };
 
+// ---------- ABI helpers (no external library) ----------
+  const SEL = {
+    settleDuel: "0x99f9bfad", recordDaily: "0x630c0225",
+    players: "0xe2eb41ff", clans: "0xa55d7a5a", playerList: "0xae6d9073", clanList: "0x457a12c6",
+  };
+  const ERRORS = {
+    "0x831420e8": "SamePlayer: both results are from the same wallet.",
+    "0x93a0d378": "ChallengeMismatch: the two results are for different challenge codes.",
+    "0x203d82d8": "Expired: a signed result is past its deadline. Sign again.",
+    "0xd8601fb1": "BadFighter: unknown fighter id.",
+    "0x9a7d38d9": "BadSignature: a signature does not match its player.",
+    "0x560ff900": "AlreadySettled: this duel was already settled on chain.",
+    "0x9fa1eee8": "InvalidBestOf3: the TapeOut circuit rejected a score (valid scores: 2-0, 2-1, 1-2, 0-2).",
+    "0x1f20beb2": "AlreadyRecordedDaily: this daily run is already recorded for that day.",
+  };
+  const word = (v) => BigInt(v).toString(16).padStart(64, "0");
+  const addrWord = (a) => String(a).toLowerCase().replace(/^0x/, "").padStart(64, "0");
+  const hexWord = (h, bytes) => String(h || "0x").replace(/^0x/, "").toLowerCase().padEnd(bytes * 2, "0").slice(0, bytes * 2).padEnd(64, "0");
+  const strip = (h) => String(h || "0x").replace(/^0x/, "");
+  const padBytes = (h) => { const s = strip(h); return word(s.length / 2) + s.padEnd(Math.ceil(s.length / 64) * 64, "0"); };
+  function commitWords(c) {
+    return hexWord(c.challengeCode, 4) + addrWord(c.player) + word(c.fighterId) + word(c.myRounds) + word(c.oppRounds) + hexWord(c.clanTag, 5) + word(c.deadline);
+  }
+  function encodeSettle(a, sigA, b, sigB) {
+    const headA = commitWords(a.commit), headB = commitWords(b.commit);
+    const offA = 16 * 32; // 7 + 1 + 7 + 1 words
+    const tailA = padBytes(sigA);
+    const offB = offA + tailA.length / 2;
+    return SEL.settleDuel + headA + word(offA) + headB + word(offB) + tailA + padBytes(sigB);
+  }
+  function encodeDaily(day, fighterId, my, opp, clanHex) {
+    return SEL.recordDaily + word(day) + word(fighterId) + word(my) + word(opp) + hexWord(clanHex, 5);
+  }
+  function decodeRevert(data) {
+    if (!data || typeof data !== "string" || data.length < 10) return "";
+    const sel = data.slice(0, 10).toLowerCase();
+    if (ERRORS[sel]) return ERRORS[sel];
+    if (sel === "0x08c379a0") {
+      try {
+        const hex = data.slice(10 + 64 + 64);
+        let s = "";
+        for (let i = 0; i + 1 < hex.length; i += 2) s += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
+        return s.replace(/\0+$/, "");
+      } catch { return ""; }
+    }
+    return "reverted (" + sel + ")";
+  }
+  function errText(e) {
+    const data = e && (e.data && (typeof e.data === "string" ? e.data : e.data.data) || (e.info && e.info.error && e.info.error.data));
+    const d = decodeRevert(typeof data === "string" ? data : "");
+    if (e && e.code === 4001) return T("你在钱包里取消了。", "Cancelled in the wallet.");
+    return (d ? d + " " : "") + (e && e.message ? e.message : String(e));
+  }
+  const explorerTx = (h) => ONCHAIN_CONFIG.chainId === 196 ? ' <a target="_blank" rel="noopener" style="color:#8be9ff" href="' + ONCHAIN_CONFIG.explorer + "/tx/" + h + '">View on OKLink</a>' : " tx " + h;
+
+  async function rpcSend(method, params) {
+    const r = await fetch(ONCHAIN_CONFIG.rpcUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+    const j = await r.json();
+    if (j.error) { const err = new Error(j.error.message || "RPC error"); err.data = j.error.data; throw err; }
+    return j.result;
+  }
+
+  async function ensureReadyToSend() {
+    if (!isDeployed()) throw new Error(T("链上竞技场尚未部署：部署后把地址填入 ONCHAIN_CONFIG。", "On-chain arena not deployed yet — deploy via docs/deploy/index.html and fill ONCHAIN_CONFIG."));
+    const w = await ensureWallet();
+    let cid = "";
+    try { cid = String(await w.provider.request({ method: "eth_chainId" })); } catch {}
+    if (cid && parseInt(cid, 16) !== ONCHAIN_CONFIG.chainId) {
+      try { await switchToXLayer(); } catch (e) { throw new Error(T("请先把钱包切换到 X Layer。", "Switch the wallet to X Layer first. ") + (e.message || "")); }
+      try { cid = String(await w.provider.request({ method: "eth_chainId" })); } catch {}
+      if (cid && parseInt(cid, 16) !== ONCHAIN_CONFIG.chainId) throw new Error(T("钱包不在 X Layer (chain " + ONCHAIN_CONFIG.chainId + ")。", "Wallet is not on X Layer (chain " + ONCHAIN_CONFIG.chainId + ")."));
+    }
+    return w;
+  }
+
+  // Simulate first (decodes revert reasons), estimate gas, send, wait for receipt.
+  async function sendArenaTx(w, data, statusEl, label) {
+    const tx = { from: w.account, to: ONCHAIN_CONFIG.arena, data, value: "0x0" };
+    statusEl.textContent = T("正在检查交易…", "Checking the transaction…");
+    try { await w.provider.request({ method: "eth_call", params: [{ from: w.account, to: tx.to, data }, "latest"] }); }
+    catch (e) {
+      // Some wallets don't proxy eth_call; fall back to public RPC simulation.
+      let simErr = e;
+      try { await rpcSend("eth_call", [{ from: w.account, to: tx.to, data }, "latest"]); simErr = null; }
+      catch (e2) { if (e2.data || /revert|execution/i.test(e2.message || "")) simErr = e2; else simErr = null; }
+      if (simErr) throw new Error(T("交易会被拒绝：", "Transaction would fail: ") + errText(simErr));
+    }
+    let gas = 0n;
+    try { gas = BigInt(await w.provider.request({ method: "eth_estimateGas", params: [tx] })); }
+    catch { try { gas = BigInt(await rpcSend("eth_estimateGas", [tx])); } catch {} }
+    if (gas > 0n) tx.gas = "0x" + ((gas * 12n) / 10n).toString(16);
+    let feeNote = "";
+    try {
+      const gp = BigInt(await rpcSend("eth_gasPrice", []));
+      if (gas > 0n) feeNote = " · est. gas " + gas.toString() + " (~" + (Number(gas * gp) / 1e18).toFixed(8) + " OKB)";
+    } catch {}
+    statusEl.textContent = T("请在钱包中确认 ", "Confirm in your wallet: ") + label + feeNote;
+    const hash = await w.provider.request({ method: "eth_sendTransaction", params: [tx] });
+    statusEl.innerHTML = T("已提交，等待确认… ", "Pending… ") + explorerTx(hash);
+    for (let i = 0; i < 150; i++) {
+      let rc = null;
+      try { rc = await rpcSend("eth_getTransactionReceipt", [hash]); } catch {}
+      if (!rc) { try { rc = await w.provider.request({ method: "eth_getTransactionReceipt", params: [hash] }); } catch {} }
+      if (rc) {
+        if (rc.status === "0x0" || rc.status === 0) {
+          statusEl.innerHTML = T("交易失败（已回滚）。", "Failed: transaction reverted.") + explorerTx(hash);
+          return { ok: false, hash, receipt: rc };
+        }
+        statusEl.innerHTML = T("已确认 ✔ ", "Confirmed ✔ ") + label + " · block " + parseInt(rc.blockNumber, 16) + " · gas used " + parseInt(rc.gasUsed, 16) + explorerTx(hash);
+        return { ok: true, hash, receipt: rc };
+      }
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    statusEl.innerHTML = T("等待确认超时，请稍后在浏览器查看。", "Timed out waiting for confirmation; check the explorer later.") + explorerTx(hash);
+    return { ok: false, hash, receipt: null };
+  }
+
+  function parseSigned(text, label) {
+    let j;
+    try { j = JSON.parse(text || "null"); } catch { throw new Error(label + " is not valid JSON."); }
+    if (!j || !j.commit || !j.signature) throw new Error(label + " must be { commit, signature }.");
+    if (!/^0x[0-9a-fA-F]{130}$/.test(j.signature)) throw new Error(label + " has a bad signature length.");
+    const c = j.commit;
+    for (const k of ["challengeCode", "player", "fighterId", "myRounds", "oppRounds", "clanTag", "deadline"]) if (c[k] === undefined) throw new Error(label + " commit is missing " + k + ".");
+    return j;
+  }
+
   document.getElementById("ocBtnSettle").onclick = async () => {
     const out = document.getElementById("ocDuelStatus");
+    const btnS = document.getElementById("ocBtnSettle");
     try {
-      if (!isDeployed()) throw new Error("On-chain arena not deployed yet — fill ONCHAIN_CONFIG first.");
-      const a = JSON.parse(document.getElementById("ocMySig").value || "null");
-      const b = JSON.parse(document.getElementById("ocOppSig").value || "null");
-      if (!a || !b) throw new Error("Both your signed commit and opponent's signed commit are required.");
-      out.textContent = "Ready to submit settleDuel on X Layer (" + ONCHAIN_CONFIG.arena + ") — verified live by TapeOut circuit #" + ONCHAIN_CONFIG.circuitId + ".";
+      const mine = parseSigned(document.getElementById("ocMySig").value, "Your signed commit");
+      const theirs = parseSigned(document.getElementById("ocOppSig").value, "Opponent's signed commit");
+      const w = await ensureReadyToSend();
+      const me = w.account.toLowerCase();
+      let a = mine, b = theirs;
+      if (theirs.commit.player.toLowerCase() === me && mine.commit.player.toLowerCase() !== me) { a = theirs; b = mine; }
+      btnS.disabled = true;
+      const res = await sendArenaTx(w, encodeSettle(a, a.signature, b, b.signature), out, "settleDuel");
+      if (res.ok) {
+        await loadLeaderboard();
+        out.innerHTML += T(" · 排行榜已刷新", " · leaderboard refreshed");
+      }
     } catch (e) { out.textContent = "Settle error: " + (e.message || e); }
+    finally { btnS.disabled = false; }
   };
 
-  document.getElementById("ocBtnLoadBoard").onclick = async () => {
+  document.getElementById("ocBtnDaily").onclick = async () => {
+    const out = document.getElementById("ocDailyStatus");
+    try {
+      const dayStr = document.getElementById("ocDailyDay").value.trim();
+      if (!/^\d{8}$/.test(dayStr)) throw new Error("Day must be YYYYMMDD.");
+      const [my, opp] = document.getElementById("ocDailyScore").value.split(",").map(Number);
+      const fid = Math.max(0, Math.min(26, parseInt(document.getElementById("ocDailyFighter").value || "0", 10) || 0));
+      const clan = document.getElementById("ocDailyClan").value.trim().toUpperCase();
+      const w = await ensureReadyToSend();
+      const res = await sendArenaTx(w, encodeDaily(Number(dayStr), fid, my, opp, toFixedHex(clan, 5)), out, "recordDaily");
+      if (res.ok) await loadLeaderboard();
+    } catch (e) { out.textContent = "Daily error: " + (e.message || e); }
+  };
+
+  const wordAt = (hex, i) => BigInt("0x" + hex.slice(2 + i * 64, 2 + (i + 1) * 64));
+  const tagText = (hex, i) => { const h = hex.slice(2 + i * 64, 2 + i * 64 + 10); let s = ""; for (let k = 0; k < 10; k += 2) { const c = parseInt(h.slice(k, k + 2), 16); if (c) s += String.fromCharCode(c); } return s; };
+
+  async function loadLeaderboard() {
     const out = document.getElementById("ocBoardOut");
     try {
       if (!isDeployed()) {
@@ -5513,19 +5688,34 @@ requestAnimationFrame(loop);
         return;
       }
       const [dHex, pHex, cHex] = await Promise.all([
-        rpcCall(ONCHAIN_CONFIG.arena, "0xbedfa46e"), // duelCount()
-        rpcCall(ONCHAIN_CONFIG.arena, "0x302bcc57"), // playerCount()
-        rpcCall(ONCHAIN_CONFIG.arena, "0x6e6a4c17"), // clanCount()
+        rpcCall(ONCHAIN_CONFIG.arena, "0xbedfa46e"),
+        rpcCall(ONCHAIN_CONFIG.arena, "0x302bcc57"),
+        rpcCall(ONCHAIN_CONFIG.arena, "0x6e6a4c17"),
       ]);
-      let mine = "";
-      if (W.account) {
-        out.textContent = "";
-        mine = " · you: " + short(W.account);
+      const pc = Number(BigInt(pHex)), cc = Number(BigInt(cHex));
+      const players = [];
+      for (let i = 0; i < Math.min(pc, 50); i++) {
+        const addr = "0x" + (await rpcCall(ONCHAIN_CONFIG.arena, SEL.playerList + word(i))).slice(-40);
+        const st = await rpcCall(ONCHAIN_CONFIG.arena, SEL.players + addrWord(addr));
+        players.push({ addr, elo: Number(wordAt(st, 0)), wins: Number(wordAt(st, 1)), losses: Number(wordAt(st, 2)), draws: Number(wordAt(st, 3)), clan: tagText(st, 9) });
       }
-      out.textContent = "On-Chain Arena (" + ONCHAIN_CONFIG.tapeName + "): " +
-        BigInt(dHex) + " verified duels · " + BigInt(pHex) + " players · " + BigInt(cHex) + " clans on X Layer." + mine;
+      players.sort((x, y) => y.elo - x.elo);
+      const clans = [];
+      for (let i = 0; i < Math.min(cc, 50); i++) {
+        const raw = await rpcCall(ONCHAIN_CONFIG.arena, SEL.clanList + word(i));
+        const tag = tagText(raw, 0);
+        const cs = await rpcCall(ONCHAIN_CONFIG.arena, SEL.clans + raw.slice(2));
+        clans.push({ tag, points: Number(wordAt(cs, 0)), wins: Number(wordAt(cs, 1)) });
+      }
+      clans.sort((x, y) => y.points - x.points);
+      const esc = (s) => String(s).replace(/[<>&"]/g, "");
+      let html = "<div>On-Chain Arena (" + esc(ONCHAIN_CONFIG.tapeName) + "): " + BigInt(dHex) + " verified duels · " + pc + " players · " + cc + " clans on X Layer.</div>";
+      html += "<div style='margin-top:6px'><b>ELO</b>" + (players.length ? players.map((p, i) => "<div>" + (i + 1) + ". " + short(p.addr) + (W.account && p.addr.toLowerCase() === W.account.toLowerCase() ? " (you)" : "") + " · " + p.elo + " ELO · " + p.wins + "W/" + p.losses + "L/" + p.draws + "D" + (p.clan ? " · [" + esc(p.clan) + "]" : "") + "</div>").join("") : "<div>—</div>") + "</div>";
+      html += "<div style='margin-top:6px'><b>Clans 战队</b>" + (clans.length ? clans.map((c, i) => "<div>" + (i + 1) + ". [" + esc(c.tag) + "] · " + c.points + " pts · " + c.wins + " wins</div>").join("") : "<div>—</div>") + "</div>";
+      out.innerHTML = html;
     } catch (e) { out.textContent = "Leaderboard read error: " + (e.message || e); }
-  };
+  }
+  document.getElementById("ocBtnLoadBoard").onclick = () => loadLeaderboard();
 
   document.getElementById("ocBtnVerify").onclick = async () => {
     const out = document.getElementById("ocVerifyOut");
