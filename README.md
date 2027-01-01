@@ -107,6 +107,11 @@ A social pixel fighting **TapeTape Service Account** + standalone 60FPS 2D fight
 | 超频龙牙 Overclock Dragon Fang | 传说 Legendary | 2500 | 重击伤害 +28% · 移速 -14% · 攻击距离 +8% | LV.9 |
 | 像素王冠刃 Pixel Crown Saber | 传说 Legendary | 2800 | 超必杀伤害 +20% · 重击伤害 -10% · 轻击伤害 -5% | LV.10 |
 
+## 🎬 游戏预览 / Preview
+
+<p align="center"><a href="https://0xweb3ti.github.io/blade-circuit/blade/"><img src="docs/thumbnail.jpg" alt="BLADE CIRCUIT gameplay preview" width="720"></a></p>
+<p align="center"><sub>点击图片开玩 / Click to play</sub></p>
+
 ## 🎮 操作说明 / Controls
 - **Mobile / 手机端**: 屏幕左下方向键（支持滑动）+ 右下 轻击 / 重击 / 特技 / 超必杀
 - **1P Keyboard**: 方向键移动（双击 / Shift 冲刺）· ↑ 跳跃 · ↓ 防御 · `J/Z` 轻击 · `K/X` 重击 · `L/C` 特技 · `U/Space/V` 超必杀（支持 WASD）
