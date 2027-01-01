@@ -5002,49 +5002,103 @@ requestAnimationFrame(loop);
 })();
 </script>
 
-<!-- Optional X Layer + TapeOut On-Chain Arena (hidden gracefully when no wallet is present) -->
+<!-- Optional X Layer + TapeOut On-Chain Arena with Connect Wallet (TapeTape / OKX / MetaMask / EIP-6963).
+     The button only appears when a wallet is detected, or with ?onchain=1. Offline play is unchanged. -->
 <style>
   #bcChainBtn {
-    display: none; position: fixed; right: 12px; bottom: 12px; z-index: 900;
-    background: rgba(15, 23, 42, 0.92); color: #38bdf8; border: 1px solid #38bdf8;
-    border-radius: 999px; padding: 6px 12px; font: 700 12px/1.2 system-ui, sans-serif;
-    cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+    display: none; position: fixed; right: calc(10px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top)); z-index: 900;
+    background: #121a30; color: #8be9ff; border: 2px solid #3a4770; border-radius: 6px; padding: 5px 9px;
+    font: 800 11px/1.2 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; letter-spacing: .03em;
+    cursor: pointer; box-shadow: 3px 3px 0 #05070d; image-rendering: pixelated;
   }
-  #bcChainModal {
-    display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(6, 10, 22, 0.82);
-    align-items: center; justify-content: center; padding: 14px; font-family: system-ui, sans-serif;
+  #bcChainBtn.on { color: #7CFC9A; border-color: #2f8f55; }
+  #bcChainModal, #bcWalletModal {
+    display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(4, 6, 14, 0.84);
+    align-items: center; justify-content: center; padding: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
-  #bcChainModal.open { display: flex; }
+  #bcChainModal.open, #bcWalletModal.open { display: flex; }
+  #bcWalletModal { z-index: 10000; }
   .bc-ch-box {
-    width: 100%; max-width: 560px; max-height: 88vh; overflow: auto;
-    background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 14px; padding: 16px;
+    width: 100%; max-width: 580px; max-height: calc(100dvh - 20px); overflow: auto;
+    background: #0e1220; color: #e8ecf8; border: 2px solid #3a4770; border-radius: 8px; padding: 12px;
+    box-shadow: 4px 4px 0 #05070d;
   }
-  .bc-ch-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-  .bc-ch-tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .bc-ch-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .bc-ch-head b { font-size: 13px; letter-spacing: .04em; color: #8be9ff; }
+  .bc-ch-tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
   .bc-ch-tabs button {
-    background: #1e293b; color: #cbd5e1; border: 1px solid #334155; border-radius: 8px;
-    padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+    background: #1a2036; color: #cbd5e1; border: 1px solid #303a5c; border-radius: 6px;
+    padding: 6px 9px; font: 700 11px/1.2 inherit; cursor: pointer;
   }
   .bc-ch-tabs button.on { background: #38bdf8; color: #082f49; border-color: #38bdf8; }
-  .bc-ch-panel { display: none; font-size: 13px; }
+  .bc-ch-panel { display: none; font-size: 12px; }
   .bc-ch-panel.on { display: block; }
   .bc-ch-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; align-items: center; }
+  .bc-ch-box label { font-size: 11px; color: #8e9ab8; }
   .bc-ch-box input, .bc-ch-box select, .bc-ch-box textarea {
-    background: #020617; color: #f8fafc; border: 1px solid #334155; border-radius: 8px;
-    padding: 6px 8px; font-size: 12px; width: 100%;
+    background: #090b12; color: #f8fafc; border: 1px solid #303a5c; border-radius: 6px;
+    padding: 6px 8px; font: 12px inherit; width: 100%;
   }
-  .bc-ch-box button.act {
-    background: #38bdf8; color: #082f49; border: 0; border-radius: 8px;
-    padding: 7px 12px; font-weight: 700; font-size: 12px; cursor: pointer;
+  .bc-ch-box button.act, #bcWalletModal button.act {
+    background: #1b233d; color: #eef2ff; border: 1px solid #3a4974; border-radius: 6px;
+    padding: 7px 11px; font: 800 12px/1.1 inherit; cursor: pointer; box-shadow: 2px 2px 0 #05070d;
   }
-  .bc-ch-note { font-size: 12px; color: #94a3b8; margin-top: 6px; word-break: break-all; }
+  .bc-ch-box button.act.primary { background: #38bdf8; color: #082f49; border-color: #38bdf8; }
+  .bc-ch-note { font-size: 11px; color: #94a3b8; margin-top: 6px; word-break: break-all; }
+  .bc-wallet-bar {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; padding: 7px 8px;
+    background: #111524; border: 1px solid #2b385e; border-radius: 6px; font-size: 11px;
+  }
+  .bc-wallet-bar .who { flex: 1 1 160px; }
+  .bc-wallet-bar .who b { color: #7CFC9A; }
+  .bc-pill { display: inline-block; padding: 1px 6px; border-radius: 99px; border: 1px solid #2d385c; background: #161d34; color: #9fb0d6; font-size: 10px; }
+  .bc-pill.warn { border-color: #b7791f; color: #f6c453; }
+  .bc-w-list { display: flex; flex-direction: column; gap: 7px; }
+  .bc-w-opt {
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    background: #161d34; color: #eef2ff; border: 1px solid #303a5c; border-radius: 7px; padding: 8px 10px;
+    font: 700 12px/1.25 inherit; cursor: pointer;
+  }
+  .bc-w-opt:hover, .bc-w-opt:focus { border-color: #38bdf8; outline: none; }
+  .bc-w-opt .ico { width: 28px; height: 28px; flex: 0 0 28px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 16px; background: #0b1020; border: 1px solid #2b385e; overflow: hidden; }
+  .bc-w-opt .ico img { width: 100%; height: 100%; object-fit: contain; }
+  .bc-w-opt .txt { flex: 1; }
+  .bc-w-opt .txt small { display: block; font-weight: 500; color: #8e9ab8; font-size: 10px; margin-top: 2px; }
+  .bc-w-opt.tape { border-color: #7c5cff; }
+  .bc-w-info { margin-top: 8px; padding: 8px; background: #111524; border: 1px dashed #3a4770; border-radius: 6px; font-size: 11px; color: #cbd5e1; line-height: 1.5; }
+  .bc-w-info code { color: #8be9ff; }
+  @media (max-height: 480px) {
+    .bc-ch-box { padding: 9px; }
+    .bc-w-opt { padding: 6px 8px; }
+    .bc-w-opt .ico { width: 24px; height: 24px; flex-basis: 24px; }
+  }
 </style>
-<button id="bcChainBtn" type="button">⛓ On-Chain Arena</button>
+<button id="bcChainBtn" type="button">⛓ <span data-i18n="connect">Connect Wallet</span></button>
+
+<div id="bcWalletModal" role="dialog" aria-modal="true" aria-label="Connect Wallet">
+  <div class="bc-ch-box" style="max-width:420px">
+    <div class="bc-ch-head">
+      <b id="bcWalletTitle">🔌 Connect Wallet</b>
+      <button id="bcWalletClose" class="act" type="button">✕</button>
+    </div>
+    <div id="bcWalletList" class="bc-w-list"></div>
+    <div id="bcWalletInfo" class="bc-w-info" style="display:none"></div>
+    <div id="bcWalletStatus" class="bc-ch-note"></div>
+  </div>
+</div>
+
 <div id="bcChainModal" role="dialog" aria-modal="true" aria-label="On-Chain Arena">
   <div class="bc-ch-box">
     <div class="bc-ch-head">
       <b>⛓ BLADE CIRCUIT · X Layer On-Chain Arena</b>
-      <button id="bcChainClose" class="act" type="button" style="background:#334155;color:#fff;">✕</button>
+      <button id="bcChainClose" class="act" type="button">✕</button>
+    </div>
+    <div class="bc-wallet-bar" id="bcWalletBar">
+      <div class="who" id="bcWalletWho">Not connected</div>
+      <button id="bcWalletOpen" class="act primary" type="button">🔌 Connect Wallet</button>
+      <button id="bcWalletSwitch" class="act" type="button" style="display:none">Switch to X Layer</button>
+      <button id="bcWalletDisc" class="act" type="button" style="display:none">Disconnect</button>
     </div>
     <div class="bc-ch-tabs">
       <button type="button" class="on" data-tab="duel">⚔ Duel Sign &amp; Settle</button>
@@ -5058,7 +5112,7 @@ requestAnimationFrame(loop);
         <div style="flex:1"><label>Clan Tag (opt)</label><input id="ocClan" maxlength="5" placeholder="TAPE" /></div>
       </div>
       <div class="bc-ch-row">
-        <button id="ocBtnSign" class="act" type="button">1. Sign My Duel Result (0 gas)</button>
+        <button id="ocBtnSign" class="act primary" type="button">1. Sign My Duel Result (0 gas)</button>
         <button id="ocBtnSettle" class="act" type="button">2. Settle On X Layer</button>
       </div>
       <label>My Signed Commit (copy &amp; send to friend)</label>
@@ -5093,36 +5147,276 @@ requestAnimationFrame(loop);
     circuitId: 0,
     arena: "0x0000000000000000000000000000000000000000",
     tapeName: "PENDING.2.PENDING.tape",
+    // Optional DeWEB (on-chain) copy of this game, e.g. "1425.2.265". Empty = not published on DeWEB yet.
+    dewebName: "",
   };
   window.BLADE_ONCHAIN_CONFIG = ONCHAIN_CONFIG;
 
   const qs = new URLSearchParams(location.search);
-  const hasWallet = typeof window.ethereum !== "undefined";
   const btn = document.getElementById("bcChainBtn");
   const modal = document.getElementById("bcChainModal");
-  if (!btn || !modal) return;
+  const wmodal = document.getElementById("bcWalletModal");
+  if (!btn || !modal || !wmodal) return;
 
-  // Hide gracefully when no wallet is present (unless explicitly requested via ?onchain=1)
-  if (hasWallet || qs.get("onchain") === "1") btn.style.display = "inline-block";
+  const STORE_KEY = "blade_wallet_choice_v1";
+  const XLAYER_HEX = "0x" + ONCHAIN_CONFIG.chainId.toString(16);
+  const isZh = () => { try { return typeof lang !== "undefined" && lang === "zh"; } catch { return false; } };
+  const T = (zh, en) => (isZh() ? zh : en);
+
+  // ---------- EIP-6963 discovery (TapeTape announces itself as name "TapeTape", rdns "org.tapetape") ----------
+  const announced = []; // { info, provider }
+  window.addEventListener("eip6963:announceProvider", (e) => {
+    const d = e && e.detail;
+    if (!d || !d.info || !d.provider) return;
+    if (!announced.some((a) => a.provider === d.provider || (a.info.uuid && a.info.uuid === d.info.uuid))) announced.push(d);
+    refreshButtonVisibility();
+    if (wmodal.classList.contains("open")) renderWalletList();
+  });
+  try { window.dispatchEvent(new Event("eip6963:requestProvider")); } catch {}
+
+  const isTapeTapeInfo = (info) => !!info && (String(info.rdns || "").toLowerCase() === "org.tapetape" || String(info.name || "").toLowerCase() === "tapetape");
+  function legacyProviders() {
+    const out = [];
+    const eth = window.ethereum;
+    if (eth && Array.isArray(eth.providers)) out.push(...eth.providers);
+    else if (eth) out.push(eth);
+    if (window.okxwallet && !out.includes(window.okxwallet)) out.push(window.okxwallet);
+    return out.filter((p) => p && typeof p.request === "function" && !announced.some((a) => a.provider === p));
+  }
+  function tapeTapeProvider() {
+    const a = announced.find((x) => isTapeTapeInfo(x.info));
+    return a ? a.provider : null;
+  }
+  function anyWallet() {
+    return announced.length > 0 || !!window.ethereum || !!window.okxwallet;
+  }
+  function refreshButtonVisibility() {
+    // Hidden gracefully when no wallet exists (unless explicitly requested via ?onchain=1)
+    btn.style.display = (anyWallet() || qs.get("onchain") === "1") ? "inline-block" : "none";
+  }
+
+  // ---------- connection state ----------
+  const W = { provider: null, kind: "", name: "", rdns: "", account: "", chainId: "" };
+  window.BLADE_WALLET = W;
+  const short = (a) => (a ? a.slice(0, 6) + "…" + a.slice(-4) : "");
+
+  function saveChoice() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ kind: W.kind, rdns: W.rdns, name: W.name })); } catch {}
+  }
+  function loadChoice() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch { return null; }
+  }
+  function clearChoice() { try { localStorage.removeItem(STORE_KEY); } catch {} }
+
+  function bindEvents(p) {
+    if (!p || typeof p.on !== "function" || p.__bladeBound) return;
+    p.__bladeBound = true;
+    p.on("accountsChanged", (accs) => {
+      if (W.provider !== p) return;
+      W.account = (accs && accs[0]) || "";
+      if (!W.account) disconnect(false);
+      renderWalletBar();
+    });
+    p.on("chainChanged", (cid) => { if (W.provider === p) { W.chainId = String(cid || ""); renderWalletBar(); } });
+    p.on("disconnect", () => { if (W.provider === p) disconnect(false); });
+  }
+
+  async function connectWith(provider, meta, silent) {
+    const accounts = await provider.request({ method: silent ? "eth_accounts" : "eth_requestAccounts" });
+    if (!accounts || !accounts[0]) { if (silent) return false; throw new Error("No account returned."); }
+    let cid = "";
+    try { cid = String(await provider.request({ method: "eth_chainId" })); } catch {}
+    W.provider = provider; W.kind = meta.kind; W.name = meta.name; W.rdns = meta.rdns || "";
+    W.account = accounts[0]; W.chainId = cid;
+    bindEvents(provider);
+    saveChoice();
+    if (!silent && cid && cid.toLowerCase() !== XLAYER_HEX) { try { await switchToXLayer(); } catch {} }
+    renderWalletBar();
+    return true;
+  }
+
+  async function switchToXLayer() {
+    if (!W.provider) return;
+    try {
+      await W.provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: XLAYER_HEX }] });
+    } catch (e) {
+      if (e && (e.code === 4902 || /unrecognized|not added|4902/i.test(e.message || ""))) {
+        await W.provider.request({
+          method: "wallet_addEthereumChain",
+          params: [{
+            chainId: XLAYER_HEX, chainName: "X Layer Mainnet",
+            nativeCurrency: { name: "OKB", symbol: "OKB", decimals: 18 },
+            rpcUrls: [ONCHAIN_CONFIG.rpcUrl, "https://xlayerrpc.okx.com"],
+            blockExplorerUrls: [ONCHAIN_CONFIG.explorer],
+          }],
+        });
+      } else { throw e; }
+    }
+    try { W.chainId = String(await W.provider.request({ method: "eth_chainId" })); } catch {}
+    renderWalletBar();
+  }
+
+  async function disconnect(revoke) {
+    const p = W.provider;
+    if (revoke && p) {
+      try { await p.request({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] }); } catch {}
+    }
+    W.provider = null; W.kind = ""; W.name = ""; W.rdns = ""; W.account = ""; W.chainId = "";
+    clearChoice();
+    renderWalletBar();
+  }
+
+  function renderWalletBar() {
+    const connected = !!W.account;
+    const who = document.getElementById("bcWalletWho");
+    const onX = W.chainId && W.chainId.toLowerCase() === XLAYER_HEX;
+    who.innerHTML = connected
+      ? T("已连接 ", "Connected ") + "<b>" + short(W.account) + "</b> · " + W.name + " " +
+        (onX ? '<span class="bc-pill">X Layer</span>' : '<span class="bc-pill warn">' + T("不在 X Layer", "Not on X Layer") + "</span>")
+      : T("未连接钱包（链上功能可选）", "Not connected (on-chain features are optional)");
+    document.getElementById("bcWalletOpen").textContent = connected ? T("更换钱包", "Change wallet") : "🔌 " + T("连接钱包", "Connect Wallet");
+    document.getElementById("bcWalletSwitch").style.display = connected && !onX ? "inline-block" : "none";
+    document.getElementById("bcWalletDisc").style.display = connected ? "inline-block" : "none";
+    btn.classList.toggle("on", connected);
+    btn.innerHTML = connected ? "⛓ " + short(W.account) : "⛓ " + T("连接钱包", "Connect Wallet");
+  }
+
+  // ---------- wallet picker ----------
+  function walletOptions() {
+    const opts = [];
+    const tt = tapeTapeProvider();
+    opts.push({
+      id: "tapetape", kind: "tapetape", name: "TapeTape", rdns: "org.tapetape", provider: tt, icon: "📼",
+      sub: tt ? T("TapeTape 内置钱包（广场浏览器）", "TapeTape built-in wallet (Square browser)")
+              : T("此处未检测到 · 点按查看说明", "Not detected here · tap for info"),
+    });
+    const seen = new Set();
+    const add = (kind, name, rdns, provider, icon, iconUrl) => {
+      if (!provider || seen.has(provider)) return;
+      seen.add(provider);
+      opts.push({ id: rdns || name, kind, name, rdns, provider, icon, iconUrl });
+    };
+    for (const a of announced) {
+      if (isTapeTapeInfo(a.info)) continue;
+      const rdns = String(a.info.rdns || "").toLowerCase();
+      const nm = String(a.info.name || "Wallet");
+      const kind = /okx|okex/.test(rdns + nm.toLowerCase()) ? "okx" : /metamask/.test(rdns + nm.toLowerCase()) ? "metamask" : "other";
+      add(kind, nm, rdns, a.provider, "👛", a.info.icon);
+    }
+    for (const p of legacyProviders()) {
+      if (p.isOkxWallet || p === window.okxwallet) add("okx", "OKX Wallet", "com.okex.wallet", p, "⭕");
+      else if (p.isMetaMask) add("metamask", "MetaMask", "io.metamask", p, "🦊");
+      else add("other", T("浏览器钱包", "Browser wallet"), "", p, "👛");
+    }
+    if (!opts.some((o) => o.kind === "okx")) opts.push({ id: "okx-missing", kind: "okx", name: "OKX Wallet", provider: null, icon: "⭕", missing: true, sub: T("未检测到", "Not detected") });
+    if (!opts.some((o) => o.kind === "metamask")) opts.push({ id: "mm-missing", kind: "metamask", name: "MetaMask", provider: null, icon: "🦊", missing: true, sub: T("未检测到", "Not detected") });
+    // TapeTape first when its wallet is present (i.e. inside TapeTape's Square browser); otherwise keep it first but informational.
+    return opts;
+  }
+
+  function tapeTapeInfoHtml() {
+    const deweb = ONCHAIN_CONFIG.dewebName
+      ? "<br>" + T("链上版本：在 TapeTape 广场输入 ", "On-chain copy: in TapeTape Square type ") + "<code>" + ONCHAIN_CONFIG.dewebName + "</code>"
+      : "";
+    return "<b>TapeTape Connect</b><br>" +
+      T("TapeTape 只在它的「广场」内置浏览器里提供钱包（网页会看到名为 TapeTape 的钱包）。在 TapeTape 聊天里点开的游戏链接会用手机自带浏览器打开，那里没有 TapeTape 钱包。",
+        "TapeTape only offers its wallet inside its built-in Square (广场) browser, where the page sees a wallet named TapeTape. Game links tapped in TapeTape chat open in the phone's normal browser, where the TapeTape wallet is not available.") +
+      "<br>" + T("在这里可以改用 OKX Wallet 或 MetaMask 的内置浏览器打开本页。", "Here you can instead open this page in the OKX Wallet or MetaMask in-app browser.") +
+      deweb;
+  }
+
+  function renderWalletList() {
+    const list = document.getElementById("bcWalletList");
+    const info = document.getElementById("bcWalletInfo");
+    info.style.display = "none";
+    list.innerHTML = "";
+    document.getElementById("bcWalletTitle").textContent = "🔌 " + T("连接钱包", "Connect Wallet");
+    for (const o of walletOptions()) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "bc-w-opt" + (o.kind === "tapetape" ? " tape" : "");
+      b.dataset.wallet = o.kind === "tapetape" ? "tapetape" : o.id;
+      const ico = document.createElement("span");
+      ico.className = "ico";
+      if (o.iconUrl && /^data:image\//.test(o.iconUrl)) { const im = document.createElement("img"); im.src = o.iconUrl; im.alt = ""; ico.appendChild(im); }
+      else ico.textContent = o.icon || "👛";
+      const txt = document.createElement("span");
+      txt.className = "txt";
+      txt.textContent = o.kind === "tapetape" ? "TapeTape Connect" : o.name;
+      if (o.sub) { const s = document.createElement("small"); s.textContent = o.sub; txt.appendChild(s); }
+      b.appendChild(ico); b.appendChild(txt);
+      b.onclick = async () => {
+        const st = document.getElementById("bcWalletStatus");
+        if (o.kind === "tapetape" && !o.provider) { info.innerHTML = tapeTapeInfoHtml(); info.style.display = "block"; return; }
+        if (!o.provider) {
+          info.innerHTML = "<b>" + o.name + "</b><br>" + T("未检测到。请安装 " + o.name + " 扩展，或在 " + o.name + " App 的内置浏览器中打开本页。", "Not detected. Install the " + o.name + " extension, or open this page in the " + o.name + " app's browser.");
+          info.style.display = "block";
+          return;
+        }
+        st.textContent = T("请在钱包中确认连接…", "Confirm the connection in your wallet…");
+        try {
+          await connectWith(o.provider, { kind: o.kind, name: o.kind === "tapetape" ? "TapeTape" : o.name, rdns: o.rdns }, false);
+          st.textContent = "";
+          closeWalletModal();
+        } catch (e) {
+          st.textContent = (e && e.code === 4001) ? T("已取消连接。", "Connection cancelled.") : T("连接失败：", "Connect failed: ") + (e.message || e);
+        }
+      };
+      list.appendChild(b);
+    }
+  }
+
+  function openWalletModal() { renderWalletList(); document.getElementById("bcWalletStatus").textContent = ""; wmodal.classList.add("open"); }
+  function closeWalletModal() { wmodal.classList.remove("open"); }
+
+  async function tryRemembered() {
+    const c = loadChoice();
+    if (!c) return;
+    let p = null;
+    if (c.kind === "tapetape") p = tapeTapeProvider();
+    if (!p && c.rdns) { const a = announced.find((x) => String(x.info.rdns || "").toLowerCase() === c.rdns); if (a) p = a.provider; }
+    if (!p) {
+      for (const q of legacyProviders().concat(announced.map((a) => a.provider))) {
+        if (c.kind === "okx" && (q.isOkxWallet || q === window.okxwallet)) { p = q; break; }
+        if (c.kind === "metamask" && q.isMetaMask && !q.isOkxWallet) { p = q; break; }
+        if (c.kind === "other" && !q.isMetaMask && !q.isOkxWallet) { p = q; break; }
+      }
+    }
+    if (!p && c.kind !== "tapetape" && window.ethereum && announced.length === 0) p = window.ethereum;
+    if (!p) return;
+    try { await connectWith(p, c, true); } catch {}
+  }
+
+  // ---------- wiring ----------
+  refreshButtonVisibility();
+  setTimeout(() => { refreshButtonVisibility(); tryRemembered(); }, 400);
+  window.addEventListener("ethereum#initialized", refreshButtonVisibility);
 
   const isDeployed = () =>
     ONCHAIN_CONFIG.arena !== "0x0000000000000000000000000000000000000000" &&
     ONCHAIN_CONFIG.cpu !== "0x0000000000000000000000000000000000000000" &&
     Number(ONCHAIN_CONFIG.circuitId) > 0;
 
-  // Pre-fill challenge code & clan tag from URL params if present
   const cParam = (qs.get("c") || "").toUpperCase().replace(/^BC-?/, "").slice(0, 4);
   if (cParam) document.getElementById("ocCode").value = cParam;
   const clParam = (qs.get("cl") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
   if (clParam) document.getElementById("ocClan").value = clParam;
 
-  // Stop game keyboard handlers while typing inside modal inputs
-  modal.addEventListener("keydown", (e) => e.stopPropagation());
-  modal.addEventListener("keyup", (e) => e.stopPropagation());
+  // Keep typing/keys inside the modals from reaching the game controls.
+  for (const m of [modal, wmodal]) {
+    m.addEventListener("keydown", (e) => e.stopPropagation());
+    m.addEventListener("keyup", (e) => e.stopPropagation());
+  }
 
-  btn.onclick = () => modal.classList.add("open");
+  btn.onclick = () => { renderWalletBar(); modal.classList.add("open"); if (!W.account) openWalletModal(); };
   document.getElementById("bcChainClose").onclick = () => modal.classList.remove("open");
   modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
+  document.getElementById("bcWalletOpen").onclick = openWalletModal;
+  document.getElementById("bcWalletClose").onclick = closeWalletModal;
+  wmodal.addEventListener("click", (e) => { if (e.target === wmodal) closeWalletModal(); });
+  document.getElementById("bcWalletSwitch").onclick = () => switchToXLayer().catch((e) => { document.getElementById("ocDuelStatus").textContent = "Network switch failed: " + (e.message || e); });
+  document.getElementById("bcWalletDisc").onclick = () => disconnect(true);
+  renderWalletBar();
 
   modal.querySelectorAll(".bc-ch-tabs button").forEach((b) => {
     b.onclick = () => {
@@ -5133,6 +5427,12 @@ requestAnimationFrame(loop);
       document.getElementById(id).classList.add("on");
     };
   });
+
+  async function ensureWallet() {
+    if (W.provider && W.account) return W;
+    openWalletModal();
+    throw new Error(T("请先连接钱包。", "Please connect a wallet first."));
+  }
 
   async function rpcCall(to, data) {
     const r = await fetch(ONCHAIN_CONFIG.rpcUrl, {
@@ -5155,13 +5455,13 @@ requestAnimationFrame(loop);
   document.getElementById("ocBtnSign").onclick = async () => {
     const out = document.getElementById("ocDuelStatus");
     try {
-      if (!hasWallet) throw new Error("No wallet detected.");
+      const w = await ensureWallet();
       if (!isDeployed()) throw new Error("On-chain arena not deployed yet — fill ONCHAIN_CONFIG after deploying via docs/deploy/index.html.");
       const code = document.getElementById("ocCode").value.trim().toUpperCase();
       if (code.length !== 4) throw new Error("Enter a 4-character challenge code (e.g. 7K4M).");
       const [myR, oppR] = document.getElementById("ocScore").value.split(",").map(Number);
       const clan = document.getElementById("ocClan").value.trim().toUpperCase();
-      const [account] = await window.ethereum.request({ method: "eth_requestAccounts" });
+      const account = w.account;
       const commit = {
         challengeCode: toFixedHex(code, 4),
         player: account,
@@ -5188,9 +5488,9 @@ requestAnimationFrame(loop);
         domain: { name: "BladeCircuitArena", version: "1", chainId: ONCHAIN_CONFIG.chainId, verifyingContract: ONCHAIN_CONFIG.arena },
         message: commit,
       };
-      const signature = await window.ethereum.request({ method: "eth_signTypedData_v4", params: [account, JSON.stringify(typedData)] });
+      const signature = await w.provider.request({ method: "eth_signTypedData_v4", params: [account, JSON.stringify(typedData)] });
       document.getElementById("ocMySig").value = JSON.stringify({ commit, signature });
-      out.textContent = "Signed off-chain (0 gas). Send this JSON to your opponent or paste theirs below to settle.";
+      out.textContent = "Signed with " + w.name + " " + short(account) + " (0 gas). Send this JSON to your opponent or paste theirs below to settle.";
     } catch (e) { out.textContent = "Sign error: " + (e.message || e); }
   };
 
@@ -5212,14 +5512,18 @@ requestAnimationFrame(loop);
         out.textContent = "Pending deployment: deploy via docs/deploy/index.html and fill ONCHAIN_CONFIG to load live X Layer ELO & Clan rankings.";
         return;
       }
-      // duelCount() = 0x5639... / playerCount() / clanCount()
       const [dHex, pHex, cHex] = await Promise.all([
         rpcCall(ONCHAIN_CONFIG.arena, "0xbedfa46e"), // duelCount()
         rpcCall(ONCHAIN_CONFIG.arena, "0x302bcc57"), // playerCount()
         rpcCall(ONCHAIN_CONFIG.arena, "0x6e6a4c17"), // clanCount()
       ]);
+      let mine = "";
+      if (W.account) {
+        out.textContent = "";
+        mine = " · you: " + short(W.account);
+      }
       out.textContent = "On-Chain Arena (" + ONCHAIN_CONFIG.tapeName + "): " +
-        BigInt(dHex) + " verified duels · " + BigInt(pHex) + " players · " + BigInt(cHex) + " clans on X Layer.";
+        BigInt(dHex) + " verified duels · " + BigInt(pHex) + " players · " + BigInt(cHex) + " clans on X Layer." + mine;
     } catch (e) { out.textContent = "Leaderboard read error: " + (e.message || e); }
   };
 
