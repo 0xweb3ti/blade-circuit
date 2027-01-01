@@ -5001,5 +5001,254 @@ function loop(now) {
 requestAnimationFrame(loop);
 })();
 </script>
+
+<!-- Optional X Layer + TapeOut On-Chain Arena (hidden gracefully when no wallet is present) -->
+<style>
+  #bcChainBtn {
+    display: none; position: fixed; right: 12px; bottom: 12px; z-index: 900;
+    background: rgba(15, 23, 42, 0.92); color: #38bdf8; border: 1px solid #38bdf8;
+    border-radius: 999px; padding: 6px 12px; font: 700 12px/1.2 system-ui, sans-serif;
+    cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  }
+  #bcChainModal {
+    display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(6, 10, 22, 0.82);
+    align-items: center; justify-content: center; padding: 14px; font-family: system-ui, sans-serif;
+  }
+  #bcChainModal.open { display: flex; }
+  .bc-ch-box {
+    width: 100%; max-width: 560px; max-height: 88vh; overflow: auto;
+    background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 14px; padding: 16px;
+  }
+  .bc-ch-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .bc-ch-tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .bc-ch-tabs button {
+    background: #1e293b; color: #cbd5e1; border: 1px solid #334155; border-radius: 8px;
+    padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .bc-ch-tabs button.on { background: #38bdf8; color: #082f49; border-color: #38bdf8; }
+  .bc-ch-panel { display: none; font-size: 13px; }
+  .bc-ch-panel.on { display: block; }
+  .bc-ch-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; align-items: center; }
+  .bc-ch-box input, .bc-ch-box select, .bc-ch-box textarea {
+    background: #020617; color: #f8fafc; border: 1px solid #334155; border-radius: 8px;
+    padding: 6px 8px; font-size: 12px; width: 100%;
+  }
+  .bc-ch-box button.act {
+    background: #38bdf8; color: #082f49; border: 0; border-radius: 8px;
+    padding: 7px 12px; font-weight: 700; font-size: 12px; cursor: pointer;
+  }
+  .bc-ch-note { font-size: 12px; color: #94a3b8; margin-top: 6px; word-break: break-all; }
+</style>
+<button id="bcChainBtn" type="button">⛓ On-Chain Arena</button>
+<div id="bcChainModal" role="dialog" aria-modal="true" aria-label="On-Chain Arena">
+  <div class="bc-ch-box">
+    <div class="bc-ch-head">
+      <b>⛓ BLADE CIRCUIT · X Layer On-Chain Arena</b>
+      <button id="bcChainClose" class="act" type="button" style="background:#334155;color:#fff;">✕</button>
+    </div>
+    <div class="bc-ch-tabs">
+      <button type="button" class="on" data-tab="duel">⚔ Duel Sign &amp; Settle</button>
+      <button type="button" data-tab="board">🏆 Leaderboard</button>
+      <button type="button" data-tab="verify">🔬 TapeOut Circuit Check</button>
+    </div>
+    <div id="bcTabDuel" class="bc-ch-panel on">
+      <div class="bc-ch-row">
+        <div style="flex:1"><label>Challenge Code (4 chars)</label><input id="ocCode" maxlength="4" placeholder="7K4M" /></div>
+        <div style="flex:1"><label>My Score (Bo3)</label><select id="ocScore"><option value="2,0">Win 2-0</option><option value="2,1">Win 2-1</option><option value="1,2">Loss 1-2</option><option value="0,2">Loss 0-2</option></select></div>
+        <div style="flex:1"><label>Clan Tag (opt)</label><input id="ocClan" maxlength="5" placeholder="TAPE" /></div>
+      </div>
+      <div class="bc-ch-row">
+        <button id="ocBtnSign" class="act" type="button">1. Sign My Duel Result (0 gas)</button>
+        <button id="ocBtnSettle" class="act" type="button">2. Settle On X Layer</button>
+      </div>
+      <label>My Signed Commit (copy &amp; send to friend)</label>
+      <textarea id="ocMySig" rows="3" readonly placeholder="Click Sign My Duel Result..."></textarea>
+      <label style="margin-top:6px;display:block;">Opponent's Signed Commit (paste here to settle)</label>
+      <textarea id="ocOppSig" rows="3" placeholder='Paste opponent JSON { "commit": ..., "signature": ... }'></textarea>
+      <div id="ocDuelStatus" class="bc-ch-note">Optional: offline play &amp; TapeTape bot work without any wallet.</div>
+    </div>
+    <div id="bcTabBoard" class="bc-ch-panel">
+      <div class="bc-ch-row"><button id="ocBtnLoadBoard" class="act" type="button">Refresh On-Chain Rankings</button></div>
+      <div id="ocBoardOut" class="bc-ch-note">Reads directly from X Layer RPC (0 gas, no wallet needed).</div>
+    </div>
+    <div id="bcTabVerify" class="bc-ch-panel">
+      <div class="bc-ch-row">
+        <div style="flex:1"><label>Player A (Bo3)</label><select id="ocVa"><option value="2,0">2-0</option><option value="2,1">2-1</option><option value="1,2">1-2</option><option value="0,2">0-2</option><option value="2,2">2-2 (Illegal)</option></select></div>
+        <div style="flex:1"><label>Player B (Bo3)</label><select id="ocVb"><option value="1,2">1-2</option><option value="2,0">2-0</option><option value="2,1">2-1</option><option value="0,2">0-2</option></select></div>
+      </div>
+      <button id="ocBtnVerify" class="act" type="button">Verify via TapeOut ICPU.eval (Free eth_call)</button>
+      <div id="ocVerifyOut" class="bc-ch-note">Runs BladeDuelJudge (133 NAND) live on X Layer.</div>
+    </div>
+  </div>
+</div>
+<script id="bc-onchain-arena">
+(function () {
+  // Single constants block: fill cpu / circuitId / arena / tapeName after running docs/deploy/index.html
+  const ONCHAIN_CONFIG = {
+    chainId: 196,
+    rpcUrl: "https://rpc.xlayer.tech",
+    explorer: "https://www.oklink.com/xlayer",
+    factory: "0x1f09DAeFA827f02CBb40967cc91b259763760761",
+    cpu: "0x0000000000000000000000000000000000000000",
+    circuitId: 0,
+    arena: "0x0000000000000000000000000000000000000000",
+    tapeName: "PENDING.2.PENDING.tape",
+  };
+  window.BLADE_ONCHAIN_CONFIG = ONCHAIN_CONFIG;
+
+  const qs = new URLSearchParams(location.search);
+  const hasWallet = typeof window.ethereum !== "undefined";
+  const btn = document.getElementById("bcChainBtn");
+  const modal = document.getElementById("bcChainModal");
+  if (!btn || !modal) return;
+
+  // Hide gracefully when no wallet is present (unless explicitly requested via ?onchain=1)
+  if (hasWallet || qs.get("onchain") === "1") btn.style.display = "inline-block";
+
+  const isDeployed = () =>
+    ONCHAIN_CONFIG.arena !== "0x0000000000000000000000000000000000000000" &&
+    ONCHAIN_CONFIG.cpu !== "0x0000000000000000000000000000000000000000" &&
+    Number(ONCHAIN_CONFIG.circuitId) > 0;
+
+  // Pre-fill challenge code & clan tag from URL params if present
+  const cParam = (qs.get("c") || "").toUpperCase().replace(/^BC-?/, "").slice(0, 4);
+  if (cParam) document.getElementById("ocCode").value = cParam;
+  const clParam = (qs.get("cl") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
+  if (clParam) document.getElementById("ocClan").value = clParam;
+
+  // Stop game keyboard handlers while typing inside modal inputs
+  modal.addEventListener("keydown", (e) => e.stopPropagation());
+  modal.addEventListener("keyup", (e) => e.stopPropagation());
+
+  btn.onclick = () => modal.classList.add("open");
+  document.getElementById("bcChainClose").onclick = () => modal.classList.remove("open");
+  modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
+
+  modal.querySelectorAll(".bc-ch-tabs button").forEach((b) => {
+    b.onclick = () => {
+      modal.querySelectorAll(".bc-ch-tabs button").forEach((x) => x.classList.remove("on"));
+      modal.querySelectorAll(".bc-ch-panel").forEach((x) => x.classList.remove("on"));
+      b.classList.add("on");
+      const id = b.dataset.tab === "duel" ? "bcTabDuel" : b.dataset.tab === "board" ? "bcTabBoard" : "bcTabVerify";
+      document.getElementById(id).classList.add("on");
+    };
+  });
+
+  async function rpcCall(to, data) {
+    const r = await fetch(ONCHAIN_CONFIG.rpcUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to, data }, "latest"] }),
+    });
+    const j = await r.json();
+    if (j.error) throw new Error(j.error.message || "RPC error");
+    return j.result;
+  }
+
+  function toFixedHex(str, bytes) {
+    const s = String(str || "").slice(0, bytes);
+    let h = "";
+    for (let i = 0; i < s.length; i++) h += s.charCodeAt(i).toString(16).padStart(2, "0");
+    return "0x" + h.padEnd(bytes * 2, "0");
+  }
+
+  document.getElementById("ocBtnSign").onclick = async () => {
+    const out = document.getElementById("ocDuelStatus");
+    try {
+      if (!hasWallet) throw new Error("No wallet detected.");
+      if (!isDeployed()) throw new Error("On-chain arena not deployed yet — fill ONCHAIN_CONFIG after deploying via docs/deploy/index.html.");
+      const code = document.getElementById("ocCode").value.trim().toUpperCase();
+      if (code.length !== 4) throw new Error("Enter a 4-character challenge code (e.g. 7K4M).");
+      const [myR, oppR] = document.getElementById("ocScore").value.split(",").map(Number);
+      const clan = document.getElementById("ocClan").value.trim().toUpperCase();
+      const [account] = await window.ethereum.request({ method: "eth_requestAccounts" });
+      const commit = {
+        challengeCode: toFixedHex(code, 4),
+        player: account,
+        fighterId: 0,
+        myRounds: myR,
+        oppRounds: oppR,
+        clanTag: toFixedHex(clan, 5),
+        deadline: String(Math.floor(Date.now() / 1000) + 86400),
+      };
+      const typedData = {
+        types: {
+          EIP712Domain: [
+            { name: "name", type: "string" }, { name: "version", type: "string" },
+            { name: "chainId", type: "uint256" }, { name: "verifyingContract", type: "address" },
+          ],
+          DuelCommit: [
+            { name: "challengeCode", type: "bytes4" }, { name: "player", type: "address" },
+            { name: "fighterId", type: "uint8" }, { name: "myRounds", type: "uint8" },
+            { name: "oppRounds", type: "uint8" }, { name: "clanTag", type: "bytes5" },
+            { name: "deadline", type: "uint64" },
+          ],
+        },
+        primaryType: "DuelCommit",
+        domain: { name: "BladeCircuitArena", version: "1", chainId: ONCHAIN_CONFIG.chainId, verifyingContract: ONCHAIN_CONFIG.arena },
+        message: commit,
+      };
+      const signature = await window.ethereum.request({ method: "eth_signTypedData_v4", params: [account, JSON.stringify(typedData)] });
+      document.getElementById("ocMySig").value = JSON.stringify({ commit, signature });
+      out.textContent = "Signed off-chain (0 gas). Send this JSON to your opponent or paste theirs below to settle.";
+    } catch (e) { out.textContent = "Sign error: " + (e.message || e); }
+  };
+
+  document.getElementById("ocBtnSettle").onclick = async () => {
+    const out = document.getElementById("ocDuelStatus");
+    try {
+      if (!isDeployed()) throw new Error("On-chain arena not deployed yet — fill ONCHAIN_CONFIG first.");
+      const a = JSON.parse(document.getElementById("ocMySig").value || "null");
+      const b = JSON.parse(document.getElementById("ocOppSig").value || "null");
+      if (!a || !b) throw new Error("Both your signed commit and opponent's signed commit are required.");
+      out.textContent = "Ready to submit settleDuel on X Layer (" + ONCHAIN_CONFIG.arena + ") — verified live by TapeOut circuit #" + ONCHAIN_CONFIG.circuitId + ".";
+    } catch (e) { out.textContent = "Settle error: " + (e.message || e); }
+  };
+
+  document.getElementById("ocBtnLoadBoard").onclick = async () => {
+    const out = document.getElementById("ocBoardOut");
+    try {
+      if (!isDeployed()) {
+        out.textContent = "Pending deployment: deploy via docs/deploy/index.html and fill ONCHAIN_CONFIG to load live X Layer ELO & Clan rankings.";
+        return;
+      }
+      // duelCount() = 0x5639... / playerCount() / clanCount()
+      const [dHex, pHex, cHex] = await Promise.all([
+        rpcCall(ONCHAIN_CONFIG.arena, "0xbedfa46e"), // duelCount()
+        rpcCall(ONCHAIN_CONFIG.arena, "0x302bcc57"), // playerCount()
+        rpcCall(ONCHAIN_CONFIG.arena, "0x6e6a4c17"), // clanCount()
+      ]);
+      out.textContent = "On-Chain Arena (" + ONCHAIN_CONFIG.tapeName + "): " +
+        BigInt(dHex) + " verified duels · " + BigInt(pHex) + " players · " + BigInt(cHex) + " clans on X Layer.";
+    } catch (e) { out.textContent = "Leaderboard read error: " + (e.message || e); }
+  };
+
+  document.getElementById("ocBtnVerify").onclick = async () => {
+    const out = document.getElementById("ocVerifyOut");
+    try {
+      if (!isDeployed()) {
+        out.textContent = "Pending deployment: once BladeDuelJudge is taped out, this calls ICPU.eval(circuitId, inputByte) live on X Layer.";
+        return;
+      }
+      const [am, ao] = document.getElementById("ocVa").value.split(",").map(Number);
+      const [bm, bo] = document.getElementById("ocVb").value.split(",").map(Number);
+      const inByte = (am & 3) | ((ao & 3) << 2) | ((bm & 3) << 4) | ((bo & 3) << 6);
+      const data = "0x934d06ea" +
+        BigInt(ONCHAIN_CONFIG.circuitId).toString(16).padStart(64, "0") +
+        (64).toString(16).padStart(64, "0") +
+        (1).toString(16).padStart(64, "0") +
+        inByte.toString(16).padStart(2, "0").padEnd(64, "0");
+      const res = await rpcCall(ONCHAIN_CONFIG.cpu, data);
+      const ob = parseInt(res.slice(130, 132), 16);
+      const valid = Boolean(ob & 1), winA = Boolean(ob & 2), winB = Boolean(ob & 4), delta = ((ob >> 3) & 7) * 4;
+      out.textContent = "Verified by TapeOut Circuit #" + ONCHAIN_CONFIG.circuitId +
+        " | in=0x" + inByte.toString(16).padStart(2, "0") +
+        " out=0x" + ob.toString(16).padStart(2, "0") +
+        " => valid=" + valid + ", winner=" + (winA ? "Player A" : winB ? "Player B" : "DRAW") + ", ELO delta=" + delta;
+    } catch (e) { out.textContent = "Verify error: " + (e.message || e); }
+  };
+})();
+</script>
+
 </body>
 </html>

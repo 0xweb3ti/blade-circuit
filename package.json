@@ -1,0 +1,21 @@
+{
+  "name": "blade-circuit",
+  "version": "2.5.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/run.mjs && node tests/weapons.mjs",
+    "test:onchain": "npx hardhat test",
+    "build:circuit": "node scripts/build-circuit.mjs",
+    "deploy:preflight": "node scripts/deploy-xlayer.mjs"
+  },
+  "dependencies": {
+    "ethers": "^6.13.0"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-ethers": "^3.0.8",
+    "chai": "^4.5.0",
+    "hardhat": "^2.22.19",
+    "solc": "0.8.24"
+  }
+}

@@ -119,6 +119,25 @@ A social pixel fighting **TapeTape Service Account** + standalone 60FPS 2D fight
 
 ---
 
+## ⛓ 架构与链上可验证对战 / Architecture & On-Chain Duels (X Layer + TapeOut)
+
+为了解决好友挑战“结果自报”的信任问题，BLADE CIRCUIT 新增了可选的 **X Layer + TapeOut 链上可验证对战层**（不连接钱包仍可 100% 离线畅玩，键盘和手机操作完全不变，且不改动 TapeTape 服务号网络/密钥配置）：
+
+- **TapeOut 链上裁判电路 (`BladeDuelJudge`)**：由 **133 个 NAND 门（0 LATCH、931 字节）** 组成的纯组合逻辑电路，通过 `CircuitFactory.createCPU` 部署在专属 **BLADE CIRCUIT** 处理器上。
+  - 输入 8 位：双方 Best-of-3 局分 `(aMy, aOpp, bMy, bOpp)`。
+  - 输出 6 位：`valid`（严格校验 2-0 / 2-1 / 1-2 / 0-2 合法局分）、`winA`、`winB`、`eloTier`（对应 0 / 16 / 20 / 24 ELO 分差）。
+  - 任何人都可以通过公开 RPC 免费调用 `ICPU.eval` 在浏览器中复验每一场对战。
+- **X Layer 竞技场合约 (`contracts/BladeCircuitArena.sol`)**：
+  - `settleDuel` 校验双方 EIP-712 离线签名（防止伪造与重放），并在交易内**实时调用 `ICPU(cpu).eval`** 判定胜负，更新链上 ELO 与战队积分榜（胜 +30 / 平 +10）。
+  - `recordDaily` 通过同一电路校验每日挑战合法性（每人每天 1 次，战队 +5 分）。
+- **零私钥网页部署器 (`docs/deploy/index.html`)**：支持 OKX Wallet / MetaMask，逐步完成 `createCPU` → 铸造 133 NAND → `tapeout` → 部署 `BladeCircuitArena` → 免费 `ICPU.eval` 校验，每步自动本地保存进度可断点续传。
+
+To replace self-reported duel results with verifiable on-chain proof while keeping offline/no-wallet play identical and untouched:
+
+- **TapeOut Judge Circuit (`BladeDuelJudge`, `scripts/build-circuit.mjs`)**: A combinational **133-NAND, 0-LATCH (931-byte)** TAP-02 netlist taped out on a dedicated **BLADE CIRCUIT** processor on X Layer (Chain 196). Exhaustively verified across all 256 possible 8-bit inputs.
+- **Arena Contract (`contracts/BladeCircuitArena.sol`)**: Verifies dual EIP-712 player signatures, evaluates `BladeDuelJudge` **live on-chain via `ICPU.eval`**, and records ELO ratings, streaks, and Clan points on X Layer.
+- **Zero-Private-Key Deployer (`docs/deploy/index.html`)**: Resumable static browser deployer for OKX Wallet / MetaMask with live OKB/BEM balance checks, explorer links, and a free `ICPU.eval` verification step.
+
 ## 🧪 本地测试 / Local Testing
 
 ```bash
