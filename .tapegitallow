@@ -1,0 +1,7 @@
+# TapeGit pre-push gate exemptions (reviewed false positives, no secrets):
+# - contracts/vendor/: TapeOut's own NetlistVM.sol + ICPU.sol interface source (not a dependency dump)
+# - contracts/BladeCircuitArena.sol: secp256k1 n/2 constant 0x7FFF...20A0 (signature malleability check)
+# - docs/deploy/index.html: public event topics CPUCreated / TapedOut (keccak hashes)
+contracts/vendor/
+contracts/BladeCircuitArena.sol
+docs/deploy/index.html
