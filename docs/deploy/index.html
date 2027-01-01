@@ -549,7 +549,7 @@ $("btnStep4").addEventListener("click", async () => {
     $("status4").textContent = "Deploying BladeCircuitArena(factory, cpu, circuitId)…";
     const ctorArgs = encAddr(FACTORY) + encAddr(state.cpu) + encUint(state.circuitId);
     const deployData = EMBED.arenaBytecode + ctorArgs;
-    const rDep = await sendTx({ data: deployData });
+    const rDep = await sendTx({ data: deployData, value: "0x0", gas: "0x2191c0" });
     state.txs.deployArena = rDep.transactionHash;
     state.arena = rDep.contractAddress;
     if (!state.arena) throw new Error("No contractAddress in receipt");
