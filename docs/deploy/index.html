@@ -276,23 +276,170 @@ function chooseWallet() {
 }
 
 // --- Provider helpers ---
-async function ethCall(to, data) {
-  return WP().request({ method: "eth_call", params: [{ to, data }, "latest"] });
+// Minimal keccak-256 (Ethereum) for computing CREATE addresses: keccak256(rlp([sender, nonce]))[12:].
+function keccak256Hex(bytes) {
+  const RC = [1n,0x8082n,0x800000000000808an,0x8000000080008000n,0x808bn,0x80000001n,0x8000000080008081n,0x8000000000008009n,0x8an,0x88n,0x80008009n,0x8000000an,0x8000808bn,0x800000000000008bn,0x8000000000008089n,0x8000000000008003n,0x8000000000008002n,0x8000000000000080n,0x800an,0x800000008000000an,0x8000000080008081n,0x8000000000008080n,0x80000001n,0x8000000080008008n];
+  const R = [[0,36,3,41,18],[1,44,10,45,2],[62,6,43,15,61],[28,55,25,21,56],[27,20,39,8,14]];
+  const M = (1n << 64n) - 1n;
+  const rot = (x, n) => n === 0 ? x : (((x << BigInt(n)) | (x >> BigInt(64 - n))) & M);
+  const st = new Array(25).fill(0n);
+  const rate = 136;
+  const msg = Array.from(bytes);
+  msg.push(0x01);
+  while (msg.length % rate !== 0) msg.push(0);
+  msg[msg.length - 1] |= 0x80;
+  for (let off = 0; off < msg.length; off += rate) {
+    for (let i = 0; i < rate / 8; i++) {
+      let v = 0n;
+      for (let b = 7; b >= 0; b--) v = (v << 8n) | BigInt(msg[off + i * 8 + b]);
+      st[i] ^= v;
+    }
+    for (let r = 0; r < 24; r++) {
+      const C = [0,1,2,3,4].map((x) => st[x] ^ st[x+5] ^ st[x+10] ^ st[x+15] ^ st[x+20]);
+      const D = [0,1,2,3,4].map((x) => C[(x+4)%5] ^ rot(C[(x+1)%5], 1));
+      for (let i = 0; i < 25; i++) st[i] ^= D[i % 5];
+      const B = new Array(25);
+      for (let x = 0; x < 5; x++) for (let y = 0; y < 5; y++) B[y + 5 * ((2*x + 3*y) % 5)] = rot(st[x + 5*y], R[x][y]);
+      for (let x = 0; x < 5; x++) for (let y = 0; y < 5; y++) st[x + 5*y] = B[x + 5*y] ^ ((~B[(x+1)%5 + 5*y]) & M & B[(x+2)%5 + 5*y]);
+      st[0] ^= RC[r];
+    }
+  }
+  let out = "";
+  for (let i = 0; i < 4; i++) {
+    let v = st[i];
+    for (let b = 0; b < 8; b++) { out += Number(v & 0xffn).toString(16).padStart(2, "0"); v >>= 8n; }
+  }
+  return out;
 }
-async function sendTx(tx) {
-  const hash = await WP().request({ method: "eth_sendTransaction", params: [{ from: state.account, ...tx }] });
-  for (let i = 0; i < 120; i++) {
-    const r = await WP().request({ method: "eth_getTransactionReceipt", params: [hash] });
+function createAddress(sender, nonce) {
+  const addr = sender.toLowerCase().replace(/^0x/, "");
+  const a = [];
+  for (let i = 0; i < 40; i += 2) a.push(parseInt(addr.slice(i, i + 2), 16));
+  const n = [];
+  let nn = BigInt(nonce);
+  while (nn > 0n) { n.unshift(Number(nn & 0xffn)); nn >>= 8n; }
+  const payload = [0x94, ...a, ...(n.length === 0 ? [0x80] : (n.length === 1 && n[0] < 0x80 ? n : [0x80 + n.length, ...n]))];
+  const rlp = [0xc0 + payload.length, ...payload];
+  return "0x" + keccak256Hex(rlp).slice(24);
+}
+
+// --- Public RPC reads (wallet is used only for sending transactions / signing) ---
+const PUBLIC_RPCS = (() => {
+  try {
+    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+      const r = new URLSearchParams(location.search).get("rpc");
+      if (r) return [new URL(r, location.href).href];
+    }
+  } catch {}
+  return ["https://rpc.xlayer.tech", "https://xlayerrpc.okx.com", "https://xlayer.drpc.org"];
+})();
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+async function publicRpc(method, params, rounds = 3) {
+  let lastErr = null;
+  for (let round = 0; round < rounds; round++) {
+    for (const url of PUBLIC_RPCS) {
+      try {
+        const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = ctl ? setTimeout(() => ctl.abort(), 12000) : null;
+        const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: ctl ? ctl.signal : undefined });
+        if (timer) clearTimeout(timer);
+        const j = await res.json();
+        if (j.error) { const e = new Error(j.error.message || "RPC error"); e.data = j.error.data; throw e; }
+        return j.result;
+      } catch (e) { lastErr = e; }
+    }
+    await sleep(400 * (round + 1));
+  }
+  throw lastErr || new Error("All public RPCs failed");
+}
+// Reads always go through public RPCs; the wallet RPC (e.g. OKX) can fail intermittently.
+async function ethCall(to, data) {
+  return publicRpc("eth_call", [{ to, data }, "latest"]);
+}
+async function getReceiptPublic(hash) {
+  for (const url of PUBLIC_RPCS) {
+    try {
+      const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionReceipt", params: [hash] }) });
+      const j = await res.json();
+      if (!j.error) return j.result || null;
+    } catch {}
+  }
+  return undefined;
+}
+async function waitReceipt(hash) {
+  for (let i = 0; i < 180; i++) {
+    const r = await getReceiptPublic(hash);
     if (r) {
       if (r.status === "0x0" || r.status === 0) throw new Error("Transaction reverted: " + hash);
       return r;
     }
-    await new Promise((res) => setTimeout(res, 1000));
+    await sleep(1000);
   }
-  throw new Error("Timed out waiting for receipt: " + hash);
+  throw new Error("Timed out waiting for receipt: " + hash + " (check the explorer before retrying)");
+}
+// Finds the mined tx sent by 'from' with nonce 'nonce' in recent blocks; returns its receipt or null.
+async function findTxByNonce(from, nonce, tx) {
+  const latest = parseInt(await publicRpc("eth_blockNumber", []), 16);
+  for (let b = latest; b > latest - 60 && b >= 0; b--) {
+    let blk = null;
+    try { blk = await publicRpc("eth_getBlockByNumber", ["0x" + b.toString(16), true], 2); } catch {}
+    if (!blk) continue;
+    for (const t of blk.transactions || []) {
+      if (!t.from || t.from.toLowerCase() !== from.toLowerCase() || parseInt(t.nonce, 16) !== nonce) continue;
+      const tTo = t.to ? t.to.toLowerCase() : null;
+      const wantTo = tx.to ? tx.to.toLowerCase() : null;
+      if (tTo !== wantTo) continue;
+      return waitReceipt(t.hash);
+    }
+  }
+  return null;
+}
+async function sendTx(tx) {
+  const from = state.account;
+  let nonceBefore = null;
+  try { nonceBefore = parseInt(await publicRpc("eth_getTransactionCount", [from, "latest"]), 16); } catch {}
+  let hash = null;
+  try {
+    hash = await WP().request({ method: "eth_sendTransaction", params: [{ from, ...tx }] });
+  } catch (e) {
+    if (e && (e.code === 4001 || /reject|denied/i.test(e.message || ""))) throw e;
+    // The wallet reported an error, but the transaction may still have been broadcast.
+    if (nonceBefore !== null) {
+      for (let i = 0; i < 30; i++) {
+        await sleep(2000);
+        let n = null;
+        try { n = parseInt(await publicRpc("eth_getTransactionCount", [from, "latest"], 1), 16); } catch {}
+        if (n !== null && n > nonceBefore) {
+          const found = await findTxByNonce(from, nonceBefore, tx);
+          if (found) { found.recovered = true; return found; }
+          if (!tx.to) {
+            // Contract creation: compute the CREATE address from sender + nonce and check for code.
+            const addr = createAddress(from, nonceBefore);
+            for (let j = 0; j < 30; j++) {
+              let code = '0x';
+              try { code = await publicRpc('eth_getCode', [addr, 'latest'], 1); } catch {}
+              if (code && code !== '0x') return { status: '0x1', contractAddress: addr, transactionHash: null, logs: [], recovered: true, recoveredByCreateAddress: true };
+              await sleep(2000);
+            }
+          }
+          break;
+        }
+      }
+    }
+    throw new Error((e.message || e) + " — the wallet reported an error. Check the explorer or your wallet history before retrying, to avoid paying twice.");
+  }
+  return waitReceipt(hash);
 }
 
 // --- Persistence & UI sync ---
+function updateStepHints() {
+  const set = (id, text) => { const el = $(id); if (el && /^(Waiting for wallet|Complete Step|Ready)/.test(el.textContent)) el.textContent = text; };
+  if (state.cpu && state.transistors) set('status2', 'Ready: CPU and Transistors are set. Step 2 checks your NAND balance before minting.');
+  if (state.cpu) set('status3', 'Ready: CPU is set.');
+  if (state.cpu && state.circuitId) set('status4', 'Ready: CPU and Circuit ID are set.');
+  if (state.cpu && state.circuitId && state.arena) set('status5', 'Ready: all addresses are set. Step 5 is free (read-only).');
+}
+
 function saveState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -329,6 +476,7 @@ function syncInputsToUI() {
   $("btnCopy").disabled = !(state.cpu && state.circuitId && state.arena);
 
   if (state.cpu) setBadge("badge1", "ok", "Ready / Done");
+  updateStepHints();
   if (state.circuitId) setBadge("badge3", "ok", "Circuit #" + state.circuitId);
   if (state.arena) setBadge("badge4", "ok", "Deployed");
 
@@ -358,7 +506,7 @@ for (const [id, key] of [["inCpu","cpu"],["inTrans","transistors"],["inProcNum",
 async function refreshBalances() {
   if (!state.account) return;
   const [okbHex, bemHex, depFeeHex, protoFeeHex] = await Promise.all([
-    WP().request({ method: "eth_getBalance", params: [state.account, "latest"] }),
+    publicRpc("eth_getBalance", [state.account, "latest"]),
     ethCall(FACTORY, EMBED.SEL.bem),
     ethCall(FACTORY, EMBED.SEL.deployFee),
     ethCall(FACTORY, EMBED.SEL.protocolFee),
@@ -404,6 +552,7 @@ $("btnConnect").addEventListener("click", async () => {
     activeProvider = chosen.provider;
     const accounts = await WP().request({ method: "eth_requestAccounts" });
     state.account = accounts[0];
+    $("valAccount").textContent = state.account;
 
     const targetHex = "0x" + TARGET_CHAIN_ID.toString(16);
     const curChain = await WP().request({ method: "eth_chainId" });
@@ -446,6 +595,7 @@ $("btnReset").addEventListener("click", () => {
 
 // STEP 1: Approve BEM + createCPU
 $("btnStep1").addEventListener("click", async () => {
+  if (state.cpu && !confirm("Step 1 is already done: CPU " + state.cpu + " is set. Creating another processor costs BEM again. Run Step 1 anyway?")) return;
   try {
     setBadge("badge1", "warn", "Running…");
     const allowHex = await ethCall(state.bemAddr, EMBED.SEL.allowance + encAddr(state.account) + encAddr(FACTORY));
@@ -480,11 +630,13 @@ $("btnStep1").addEventListener("click", async () => {
 
 // STEP 2: Approve BEM + mint 133 NAND
 $("btnStep2").addEventListener("click", async () => {
+  if (state.circuitId && !confirm("Step 3 is already done (Circuit #" + state.circuitId + "), so the 133 NAND were already used. Minting again only buys spare NAND. Run Step 2 anyway?")) return;
   try {
     setBadge("badge2", "warn", "Running…");
     const need = BigInt(EMBED.circuit.gateCount);
     const balHex = await ethCall(state.transistors, EMBED.SEL.balanceOf1155 + encAddr(state.account) + encUint(0));
     const cur = BigInt(balHex);
+    if (cur < need && state.txs && state.txs.mintNand && !confirm("A NAND mint was already sent from this page (tx " + state.txs.mintNand + "). Mint again?")) { setBadge("badge2", "ok", "Not re-run"); $("status2").textContent = "Step 2 not re-run."; return; }
     if (cur >= need) {
       setBadge("badge2", "ok", "Already have " + cur + " NAND");
       $("status2").textContent = "Skipped mint — wallet already holds " + cur + " NAND.";
@@ -518,6 +670,7 @@ $("btnStep2").addEventListener("click", async () => {
 
 // STEP 3: tapeout BladeDuelJudge
 $("btnStep3").addEventListener("click", async () => {
+  if (state.circuitId && !confirm("Step 3 is already done: Circuit #" + state.circuitId + " is set. Taping out again costs OKB and 133 more NAND. Run Step 3 anyway?")) return;
   try {
     setBadge("badge3", "warn", "Running…");
     const tfHex = await ethCall(state.cpu, EMBED.SEL.TAPEOUT_FEE);
@@ -544,6 +697,7 @@ $("btnStep3").addEventListener("click", async () => {
 
 // STEP 4: Deploy BladeCircuitArena
 $("btnStep4").addEventListener("click", async () => {
+  if (state.arena && !confirm("Step 4 is already done: arena " + state.arena + " is set. Deploy another copy anyway?")) return;
   try {
     setBadge("badge4", "warn", "Deploying…");
     $("status4").textContent = "Deploying BladeCircuitArena(factory, cpu, circuitId)…";
@@ -551,7 +705,7 @@ $("btnStep4").addEventListener("click", async () => {
     const deployData = EMBED.arenaBytecode + ctorArgs;
     const rDep = await sendTx({ data: deployData, value: "0x0", gas: "0x2191c0" });
     state.txs.deployArena = rDep.transactionHash;
-    state.arena = rDep.contractAddress;
+    state.arena = rDep.contractAddress || createAddress(state.account, parseInt(await publicRpc('eth_getTransactionCount', [state.account, 'latest']), 16) - 1);
     if (!state.arena) throw new Error("No contractAddress in receipt");
 
     saveState();

@@ -1,0 +1,20 @@
+{
+  "network": "X Layer Mainnet",
+  "chainId": 196,
+  "factory": "0x1f09DAeFA827f02CBb40967cc91b259763760761",
+  "cpu": "0x70959176dae65d04b3e201d5c98fc66b8954fab9",
+  "processorName": "BLADE CIRCUIT",
+  "processorNumber": 514,
+  "transistors": "0xc6757b454b7ab29ba32931ed6b983c667c910f4f",
+  "judgeCircuitId": 1,
+  "tapeName": "1.2.514.tape",
+  "arena": "0x87FCC1a3739E0e1C7BDaB9be8515b26442436c28",
+  "deployer": "0x5f580bd4dfccd92ef318582f8522253a3064b97f",
+  "arenaDeployNonce": 104,
+  "explorer": {
+    "factory": "https://www.oklink.com/xlayer/address/0x1f09DAeFA827f02CBb40967cc91b259763760761",
+    "cpu": "https://www.oklink.com/xlayer/address/0x70959176dae65d04b3e201d5c98fc66b8954fab9",
+    "transistors": "https://www.oklink.com/xlayer/address/0xc6757b454b7ab29ba32931ed6b983c667c910f4f",
+    "arena": "https://www.oklink.com/xlayer/address/0x87FCC1a3739E0e1C7BDaB9be8515b26442436c28"
+  }
+}

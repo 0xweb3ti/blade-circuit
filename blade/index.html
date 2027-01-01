@@ -5152,12 +5152,15 @@ requestAnimationFrame(loop);
   const ONCHAIN_CONFIG = {
     chainId: 196,
     rpcUrl: "https://rpc.xlayer.tech",
+    // Public read RPCs, tried in order. The wallet is used only for sending transactions and signing.
+    rpcUrls: ["https://rpc.xlayer.tech", "https://xlayerrpc.okx.com", "https://xlayer.drpc.org"],
     explorer: "https://www.oklink.com/xlayer",
     factory: "0x1f09DAeFA827f02CBb40967cc91b259763760761",
-    cpu: "0x0000000000000000000000000000000000000000",
-    circuitId: 0,
-    arena: "0x0000000000000000000000000000000000000000",
-    tapeName: "PENDING.2.PENDING.tape",
+    cpu: "0x70959176dae65d04b3e201d5c98fc66b8954fab9", // BLADE CIRCUIT processor #514
+    transistors: "0xc6757b454b7ab29ba32931ed6b983c667c910f4f",
+    circuitId: 1,
+    arena: "0x87FCC1a3739E0e1C7BDaB9be8515b26442436c28",
+    tapeName: "1.2.514.tape",
     // Optional DeWEB (on-chain) copy of this game, e.g. "1425.2.265". Empty = not published on DeWEB yet.
     dewebName: "",
   };
@@ -5166,7 +5169,7 @@ requestAnimationFrame(loop);
   try {
     if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
       const lq = new URLSearchParams(location.search);
-      if (lq.get("rpc")) ONCHAIN_CONFIG.rpcUrl = lq.get("rpc");
+      if (lq.get("rpc")) { ONCHAIN_CONFIG.rpcUrl = lq.get("rpc"); ONCHAIN_CONFIG.rpcUrls = [ONCHAIN_CONFIG.rpcUrl]; }
       if (lq.get("arena")) ONCHAIN_CONFIG.arena = lq.get("arena");
       if (lq.get("cpu")) ONCHAIN_CONFIG.cpu = lq.get("cpu");
       if (lq.get("circuitId")) ONCHAIN_CONFIG.circuitId = Number(lq.get("circuitId"));
@@ -5457,14 +5460,7 @@ requestAnimationFrame(loop);
   }
 
   async function rpcCall(to, data) {
-    const r = await fetch(ONCHAIN_CONFIG.rpcUrl, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to, data }, "latest"] }),
-    });
-    const j = await r.json();
-    if (j.error) throw new Error(j.error.message || "RPC error");
-    return j.result;
+    return rpcSend("eth_call", [{ to, data }, "latest"]);
   }
 
   function toFixedHex(str, bytes) {
@@ -5571,11 +5567,60 @@ requestAnimationFrame(loop);
   }
   const explorerTx = (h) => ONCHAIN_CONFIG.chainId === 196 ? ' <a target="_blank" rel="noopener" style="color:#8be9ff" href="' + ONCHAIN_CONFIG.explorer + "/tx/" + h + '">View on OKLink</a>' : " tx " + h;
 
-  async function rpcSend(method, params) {
-    const r = await fetch(ONCHAIN_CONFIG.rpcUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
-    const j = await r.json();
-    if (j.error) { const err = new Error(j.error.message || "RPC error"); err.data = j.error.data; throw err; }
-    return j.result;
+  function publicRpcList() {
+    const list = [ONCHAIN_CONFIG.rpcUrl].concat(ONCHAIN_CONFIG.rpcUrls || []);
+    return list.filter((u, i) => u && list.indexOf(u) === i);
+  }
+  // Public RPC with fallback across endpoints and retries. Never uses the wallet.
+  async function rpcSend(method, params, rounds = 2) {
+    let last = null;
+    for (let round = 0; round < rounds; round++) {
+      for (const url of publicRpcList()) {
+        try {
+          const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+          const j = await r.json();
+          if (j.error) { const err = new Error(j.error.message || "RPC error"); err.data = j.error.data; err.rpcError = true; throw err; }
+          return j.result;
+        } catch (e) {
+          last = e;
+          // A contract revert is a real answer, not an endpoint failure.
+          if (e && e.rpcError && (e.data || /revert|execution/i.test(e.message || ""))) throw e;
+        }
+      }
+      await new Promise((r) => setTimeout(r, 400 * (round + 1)));
+    }
+    throw last || new Error("All public RPCs failed");
+  }
+  async function receiptPublic(hash) {
+    for (const url of publicRpcList()) {
+      try {
+        const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionReceipt", params: [hash] }) });
+        const j = await r.json();
+        if (!j.error) return j.result || null;
+      } catch {}
+    }
+    return undefined;
+  }
+  // If the wallet throws on eth_sendTransaction, the tx may still have been broadcast.
+  // Look for a tx from this account with the pre-send nonce, sent to the arena.
+  async function recoverSentTx(from, nonceBefore, to) {
+    for (let i = 0; i < 30; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      let n = null;
+      try { n = parseInt(await rpcSend("eth_getTransactionCount", [from, "latest"], 1), 16); } catch {}
+      if (n === null || !(n > nonceBefore)) continue;
+      const latest = parseInt(await rpcSend("eth_blockNumber", []), 16);
+      for (let b = latest; b > latest - 60 && b >= 0; b--) {
+        let blk = null;
+        try { blk = await rpcSend("eth_getBlockByNumber", ["0x" + b.toString(16), true], 1); } catch {}
+        if (!blk) continue;
+        for (const t of blk.transactions || []) {
+          if (t.from && t.from.toLowerCase() === from.toLowerCase() && parseInt(t.nonce, 16) === nonceBefore && t.to && t.to.toLowerCase() === to.toLowerCase()) return t.hash;
+        }
+      }
+      return null;
+    }
+    return null;
   }
 
   async function ensureReadyToSend() {
@@ -5595,17 +5640,12 @@ requestAnimationFrame(loop);
   async function sendArenaTx(w, data, statusEl, label) {
     const tx = { from: w.account, to: ONCHAIN_CONFIG.arena, data, value: "0x0" };
     statusEl.textContent = T("正在检查交易…", "Checking the transaction…");
-    try { await w.provider.request({ method: "eth_call", params: [{ from: w.account, to: tx.to, data }, "latest"] }); }
+    try { await rpcSend("eth_call", [{ from: w.account, to: tx.to, data }, "latest"]); }
     catch (e) {
-      // Some wallets don't proxy eth_call; fall back to public RPC simulation.
-      let simErr = e;
-      try { await rpcSend("eth_call", [{ from: w.account, to: tx.to, data }, "latest"]); simErr = null; }
-      catch (e2) { if (e2.data || /revert|execution/i.test(e2.message || "")) simErr = e2; else simErr = null; }
-      if (simErr) throw new Error(T("交易会被拒绝：", "Transaction would fail: ") + errText(simErr));
+      if (e && (e.data || /revert|execution/i.test(e.message || ""))) throw new Error(T("交易会被拒绝：", "Transaction would fail: ") + errText(e));
     }
     let gas = 0n;
-    try { gas = BigInt(await w.provider.request({ method: "eth_estimateGas", params: [tx] })); }
-    catch { try { gas = BigInt(await rpcSend("eth_estimateGas", [tx])); } catch {} }
+    try { gas = BigInt(await rpcSend("eth_estimateGas", [tx])); } catch {}
     if (gas > 0n) tx.gas = "0x" + ((gas * 12n) / 10n).toString(16);
     let feeNote = "";
     try {
@@ -5613,12 +5653,20 @@ requestAnimationFrame(loop);
       if (gas > 0n) feeNote = " · est. gas " + gas.toString() + " (~" + (Number(gas * gp) / 1e18).toFixed(8) + " OKB)";
     } catch {}
     statusEl.textContent = T("请在钱包中确认 ", "Confirm in your wallet: ") + label + feeNote;
-    const hash = await w.provider.request({ method: "eth_sendTransaction", params: [tx] });
+    let nonceBefore = null;
+    try { nonceBefore = parseInt(await rpcSend("eth_getTransactionCount", [w.account, "latest"]), 16); } catch {}
+    let hash;
+    try {
+      hash = await w.provider.request({ method: "eth_sendTransaction", params: [tx] });
+    } catch (e) {
+      if (e && (e.code === 4001 || /reject|denied/i.test(e.message || ""))) throw e;
+      hash = nonceBefore === null ? null : await recoverSentTx(w.account, nonceBefore, tx.to);
+      if (!hash) throw new Error((e.message || e) + T(" — 钱包报错。重试前请先在区块浏览器或钱包记录中确认交易是否已发出。", " — the wallet reported an error. Before retrying, check the explorer or wallet history to see whether the transaction was sent."));
+    }
     statusEl.innerHTML = T("已提交，等待确认… ", "Pending… ") + explorerTx(hash);
     for (let i = 0; i < 150; i++) {
       let rc = null;
-      try { rc = await rpcSend("eth_getTransactionReceipt", [hash]); } catch {}
-      if (!rc) { try { rc = await w.provider.request({ method: "eth_getTransactionReceipt", params: [hash] }); } catch {} }
+      rc = await receiptPublic(hash);
       if (rc) {
         if (rc.status === "0x0" || rc.status === 0) {
           statusEl.innerHTML = T("交易失败（已回滚）。", "Failed: transaction reverted.") + explorerTx(hash);

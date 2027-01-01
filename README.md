@@ -130,12 +130,29 @@ A social pixel fighting **TapeTape Service Account** + standalone 60FPS 2D fight
 - **X Layer 竞技场合约 (`contracts/BladeCircuitArena.sol`)**：
   - `settleDuel` 校验双方 EIP-712 离线签名（防止伪造与重放），并在交易内**实时调用 `ICPU(cpu).eval`** 判定胜负，更新链上 ELO 与战队积分榜（胜 +30 / 平 +10）。
   - `recordDaily` 通过同一电路校验每日挑战合法性（每人每天 1 次，战队 +5 分）。
+- **已部署到 X Layer 主网（Chain 196）**：
+  - CircuitFactory：`0x1f09DAeFA827f02CBb40967cc91b259763760761` ([OKLink](https://www.oklink.com/xlayer/address/0x1f09DAeFA827f02CBb40967cc91b259763760761))
+  - BLADE CIRCUIT 处理器 CPU（#514）：`0x70959176dae65d04b3e201d5c98fc66b8954fab9` ([OKLink](https://www.oklink.com/xlayer/address/0x70959176dae65d04b3e201d5c98fc66b8954fab9))
+  - Transistors：`0xc6757b454b7ab29ba32931ed6b983c667c910f4f` ([OKLink](https://www.oklink.com/xlayer/address/0xc6757b454b7ab29ba32931ed6b983c667c910f4f))
+  - 裁判电路 Judge circuit：circuitId `1`，磁带名 **`1.2.514.tape`**
+  - BladeCircuitArena：`0x87FCC1a3739E0e1C7BDaB9be8515b26442436c28` ([OKLink](https://www.oklink.com/xlayer/address/0x87FCC1a3739E0e1C7BDaB9be8515b26442436c28))
+  - 地址清单见 `deployments/xlayer.json`。
+
 - **零私钥网页部署器 (`docs/deploy/index.html`)**：支持 OKX Wallet / MetaMask，逐步完成 `createCPU` → 铸造 133 NAND → `tapeout` → 部署 `BladeCircuitArena` → 免费 `ICPU.eval` 校验，每步自动本地保存进度可断点续传。
 
 To replace self-reported duel results with verifiable on-chain proof while keeping offline/no-wallet play identical and untouched:
 
 - **TapeOut Judge Circuit (`BladeDuelJudge`, `scripts/build-circuit.mjs`)**: A combinational **133-NAND, 0-LATCH (931-byte)** TAP-02 netlist taped out on a dedicated **BLADE CIRCUIT** processor on X Layer (Chain 196). Exhaustively verified across all 256 possible 8-bit inputs.
 - **Arena Contract (`contracts/BladeCircuitArena.sol`)**: Verifies dual EIP-712 player signatures, evaluates `BladeDuelJudge` **live on-chain via `ICPU.eval`**, and records ELO ratings, streaks, and Clan points on X Layer.
+- **Live deployment (X Layer mainnet, chain 196)**:
+  - CircuitFactory: `0x1f09DAeFA827f02CBb40967cc91b259763760761` ([OKLink](https://www.oklink.com/xlayer/address/0x1f09DAeFA827f02CBb40967cc91b259763760761))
+  - BLADE CIRCUIT processor (CPU #514): `0x70959176dae65d04b3e201d5c98fc66b8954fab9` ([OKLink](https://www.oklink.com/xlayer/address/0x70959176dae65d04b3e201d5c98fc66b8954fab9))
+  - Transistors: `0xc6757b454b7ab29ba32931ed6b983c667c910f4f` ([OKLink](https://www.oklink.com/xlayer/address/0xc6757b454b7ab29ba32931ed6b983c667c910f4f))
+  - Judge circuit: circuitId `1`, tape name **`1.2.514.tape`**
+  - BladeCircuitArena: `0x87FCC1a3739E0e1C7BDaB9be8515b26442436c28` ([OKLink](https://www.oklink.com/xlayer/address/0x87FCC1a3739E0e1C7BDaB9be8515b26442436c28))
+  - Addresses are also listed in `deployments/xlayer.json`.
+- **How it works**: after a friend challenge, each player signs the duel result (EIP-712) in their wallet. Either player submits both signatures with **Settle on X Layer**. The arena checks the signatures, then calls the TapeOut judge circuit `1.2.514.tape` on-chain (`ICPU.eval`) to decide the winner and ELO change, and updates player ELO and clan points. Anyone can re-check a result for free with the **Verified by TapeOut circuit** button, which reads the circuit through public RPCs (`rpc.xlayer.tech`, fallback `xlayerrpc.okx.com`, `xlayer.drpc.org`). Reads and receipt checks never depend on the wallet own RPC; the wallet is only used to sign and send.
+
 - **Zero-Private-Key Deployer (`docs/deploy/index.html`)**: Resumable static browser deployer for OKX Wallet / MetaMask with live OKB/BEM balance checks, explorer links, and a free `ICPU.eval` verification step.
 
 ## 🧪 本地测试 / Local Testing
